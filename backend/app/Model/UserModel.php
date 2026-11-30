@@ -25,6 +25,11 @@ class UserModel extends BaseModel implements AuthenticatableContract
 
     protected $casts = ['id' => 'integer', 'created_at' => 'integer', 'updated_at' => 'integer', 'is_on' => 'integer'];
 
+    public function profile()
+    {
+        return $this->hasOne(PlayerProfileModel::class, 'user_id')->where('is_on', 1);
+    }
+
     public function games()
     {
         return $this->hasMany(GameModel::class, 'organizer_id')->where('is_on', 1);

@@ -26,3 +26,25 @@
 列表返回 `data` 数组及 `meta: {page, per_page, total, last_page}`，固定每页 15 条。公开列表展示仍未结束的 open 球局，报名截止但尚未结束的球局仍可查看；scope=mine 包含自己组织过或曾报名的历史。
 
 用户公开信息包含 ID、昵称、位置；不返回邮箱或密码哈希。注册/登录按 IP 限流 10 次/分钟，写操作按用户限流 60 次/分钟。
+
+
+## 球员中心、通知与分队
+
+| 方法 | 路径 | 说明 |
+|---|---|---|
+| GET | `/api/player-center` | 当前球员档案、出勤统计和最近 5 场球局 |
+| POST | `/api/player-profile` | 更新本人档案 |
+| GET | `/api/notifications` | 当前用户收件箱，page；可选 unread=1 |
+| GET | `/api/notifications/summary` | 当前用户 unread_count |
+| POST | `/api/notifications/{id}/read` | 标为已读，重复调用保留首次时间 |
+| POST | `/api/notifications/read-all` | 当前已有通知全部已读 |
+| GET | `/api/games/{id}/lineup` | 分队快照及 is_stale；公开可读，无快照返回 null |
+| POST | `/api/games/{id}/balance-teams` | 组织者生成或更新分队 |
+| GET | `/api/games/{id}/deliveries` | 组织者查看投递数量与最近 10 条失败记录 |
+| POST | `/api/games/{id}/deliveries/{eventId}/retry` | 组织者对本球局失败通知安排重试 |
+
+档案参数：name、position、height_cm（130–230）、skill_level（1–5），可选 city、jersey_number（1–3 位数字字符串）、bio（最多 300 字）。身高和球技属于球友自报信息，分队仅作为参考。
+
+出勤率仅统计已结束球局中的正式报名；取消球局、候补及提前退出不进入分母。累计费用按实际签到的已结束球局计算，沿用整数 AA 分摊规则。
+
+通知在业务事务内登记，异步投递后才出现在收件箱。重复消费不会产生重复通知。投递管理接口不返回内部异常或其他球友的私人资料。

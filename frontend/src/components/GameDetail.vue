@@ -4,6 +4,8 @@ import { ElMessage, ElMessageBox } from "element-plus";
 import { api } from "../api";
 import { labels, money, formatTime, gameStatus } from "../utils";
 import GameIcon from "./GameIcon.vue";
+import TeamLineup from "./TeamLineup.vue";
+import DeliveryStatus from "./DeliveryStatus.vue";
 const props = defineProps({ user: { type: Object, default: null } });
 const emit = defineEmits(["changed", "login"]);
 const visible = ref(false),
@@ -238,6 +240,13 @@ defineExpose({
             <p v-if="!game.members.length" class="inline-note">
                 还没有球友报名，成为第一位吧。
             </p>
+            <TeamLineup
+                :key="`${game.id}-${game.updated_at}`"
+                :game-id="game.id"
+                :organizer="game.is_organizer"
+                :open="game.status === 'open'"
+            />
+            <DeliveryStatus v-if="game.is_organizer" :game-id="game.id" />
             <div class="detail-actions">
                 <el-button
                     v-if="signedUp && canLeave"

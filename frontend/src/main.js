@@ -1,8 +1,79 @@
 import { createApp } from "vue";
-import ElementPlus from "element-plus";
-import "element-plus/dist/index.css";
-import zhCn from "element-plus/es/locale/lang/zh-cn";
+import {
+    ElAlert,
+    ElAvatar,
+    ElBadge,
+    ElButton,
+    ElCollapse,
+    ElCollapseItem,
+    ElConfigProvider,
+    ElDatePicker,
+    ElDialog,
+    ElEmpty,
+    ElForm,
+    ElFormItem,
+    ElInput,
+    ElInputNumber,
+    ElOption,
+    ElPagination,
+    ElProgress,
+    ElSegmented,
+    ElSelect,
+    ElSkeleton,
+    ElSwitch,
+    ElTag,
+} from "element-plus";
+import "element-plus/es/components/alert/style/css";
+import "element-plus/es/components/avatar/style/css";
+import "element-plus/es/components/badge/style/css";
+import "element-plus/es/components/button/style/css";
+import "element-plus/es/components/collapse/style/css";
+import "element-plus/es/components/collapse-item/style/css";
+import "element-plus/es/components/config-provider/style/css";
+import "element-plus/es/components/date-picker/style/css";
+import "element-plus/es/components/dialog/style/css";
+import "element-plus/es/components/empty/style/css";
+import "element-plus/es/components/form/style/css";
+import "element-plus/es/components/form-item/style/css";
+import "element-plus/es/components/input/style/css";
+import "element-plus/es/components/input-number/style/css";
+import "element-plus/es/components/option/style/css";
+import "element-plus/es/components/pagination/style/css";
+import "element-plus/es/components/progress/style/css";
+import "element-plus/es/components/segmented/style/css";
+import "element-plus/es/components/select/style/css";
+import "element-plus/es/components/skeleton/style/css";
+import "element-plus/es/components/switch/style/css";
+import "element-plus/es/components/tag/style/css";
+import "element-plus/es/components/message/style/css";
+import "element-plus/es/components/message-box/style/css";
 import App from "./App.vue";
 import "./style.css";
 
-createApp(App).use(ElementPlus, { locale: zhCn }).mount("#app");
+const app = createApp(App);
+for (const component of [
+    ElAlert,
+    ElAvatar,
+    ElBadge,
+    ElButton,
+    ElCollapse,
+    ElCollapseItem,
+    ElConfigProvider,
+    ElDatePicker,
+    ElDialog,
+    ElEmpty,
+    ElForm,
+    ElFormItem,
+    ElInput,
+    ElInputNumber,
+    ElOption,
+    ElPagination,
+    ElProgress,
+    ElSegmented,
+    ElSelect,
+    ElSkeleton,
+    ElSwitch,
+    ElTag,
+])
+    app.component(component.name, component);
+app.mount("#app");

@@ -5,6 +5,7 @@ namespace App\Logic\Api;
 use App\Domain\FeeSplitter;
 use App\Domain\Roster;
 use App\Enums\GameStatus;
+use App\Enums\NotificationType;
 use App\Enums\SignupStatus;
 use App\Exceptions\ApiException;
 use App\Model\GameModel;
@@ -108,6 +109,10 @@ class GameLogic
             $roster = self::roster($game);
             $member = $roster->join(request()->user()->id, get_msectime());
             self::persist($game, $roster);
+            if ($roster->changes()) {
+                $type = $member['status'] === SignupStatus::CONFIRMED ? NotificationType::CONFIRMED : NotificationType::WAITLISTED;
+                OutboxLogic::record($game, request()->user()->id, $type, "signup:{$game->id}:{$member['user_id']}:{$member['queued_at']}:{$member['status']}", $member['status'] === SignupStatus::CONFIRMED ? '报名成功' : '已加入候补', "你已加入「{$game->title}」，可在球局详情查看最新名单。", ['signup_queued_at' => $member['queued_at']]);
+            }
 
             return ['status' => $member['status']];
         }, 3);
@@ -122,8 +127,12 @@ class GameLogic
                 throw new ApiException('球局已开始，不能自行退出');
             }
             $roster = self::roster($game);
-            $roster->leave(request()->user()->id);
+            $promoted = $roster->leave(request()->user()->id);
             self::persist($game, $roster);
+            if ($promoted !== null) {
+                $member = collect($roster->members())->firstWhere('user_id', $promoted);
+                OutboxLogic::record($game, $promoted, NotificationType::PROMOTED, "promoted:{$game->id}:{$promoted}:{$member['queued_at']}", '候补递补成功', "「{$game->title}」有空位，你已成为正式球友，记得按时到场。", ['signup_queued_at' => $member['queued_at']]);
+            }
         }, 3);
     }
 
@@ -153,6 +162,11 @@ class GameLogic
             }
             self::assertOpen($game);
             $roster = self::roster($game);
+            foreach ($roster->members() as $member) {
+                if ($member['status'] !== SignupStatus::CANCELLED) {
+                    OutboxLogic::record($game, $member['user_id'], NotificationType::CANCELLED, "cancelled:{$game->id}:{$member['user_id']}", '球局已取消', "组织者取消了「{$game->title}」，请查看其他球局。");
+                }
+            }
             $roster->cancelAll();
             self::persist($game, $roster);
             $game->status = GameStatus::CANCELLED;
@@ -175,6 +189,9 @@ class GameLogic
             }
             set_save_data($game, array_merge($data, ['status' => GameStatus::FINISHED]));
             $game->save();
+            foreach ($game->signups()->where('status', SignupStatus::CONFIRMED)->get() as $signup) {
+                OutboxLogic::record($game, $signup->user_id, NotificationType::FINISHED, "finished:{$game->id}:{$signup->user_id}", '球局已结束', "「{$game->title}」已结束，比分和 AA 费用已更新，球场下次见。");
+            }
         }, 3);
     }
 

@@ -1603,3 +1603,351 @@ footer b {
         padding: 0 4px;
     }
 }
+/* Player identity, inbox and on-court team management. */
+.player-center {
+    padding: 12px 0 20px;
+}
+.player-banner {
+    display: flex;
+    align-items: center;
+    gap: 25px;
+    background: #e7ecdc;
+    padding: 34px;
+    border-radius: 16px;
+    margin: 26px 0;
+    position: relative;
+    overflow: hidden;
+}
+.player-avatar {
+    width: 86px;
+    height: 100px;
+    border-radius: 15px 15px 28px 28px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: #526c45;
+    color: #fff6df;
+    font-size: 37px;
+    font-weight: 750;
+    flex-shrink: 0;
+}
+.player-banner h1 {
+    font-size: 34px;
+    margin: 11px 0 12px;
+    letter-spacing: 0;
+    overflow-wrap: anywhere;
+}
+.player-banner p {
+    font-size: 12px;
+    color: #6d795d;
+    line-height: 1.8;
+    margin: 0;
+}
+.player-banner .player-bio {
+    margin-top: 10px;
+    max-width: 550px;
+}
+.player-banner > svg {
+    width: 150px;
+    height: 150px;
+    position: absolute;
+    right: -25px;
+    bottom: -30px;
+    color: #83957233;
+    stroke-width: 1;
+    pointer-events: none;
+}
+.stats-grid {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 15px;
+    margin-bottom: 28px;
+}
+.stat-card {
+    padding: 23px 19px;
+    background: white;
+    border: 1px solid #e6e7de;
+    border-radius: 12px;
+}
+.stat-card > span {
+    color: #869079;
+    font-size: 11px;
+}
+.stat-card strong {
+    display: block;
+    font-size: 27px;
+    margin-top: 15px;
+    color: #425637;
+}
+.stat-card strong small {
+    font-size: 12px;
+    font-weight: 400;
+}
+.stat-card p {
+    font-size: 9px;
+    color: #969d8c;
+    margin: 12px 0 0;
+    line-height: 1.7;
+}
+.activity-panel {
+    background: white;
+    padding: 25px;
+    border: 1px solid #e6e7de;
+    border-radius: 12px;
+}
+.activity-panel h3 {
+    margin: 0;
+    font-size: 17px;
+}
+.activity-row {
+    display: flex;
+    gap: 14px;
+    align-items: center;
+    padding: 18px 0;
+    border-bottom: 1px solid #edf0e6;
+}
+.activity-row:last-child {
+    border-bottom: 0;
+}
+.activity-row > div {
+    flex: 1;
+    min-width: 0;
+}
+.activity-row strong {
+    font-size: 13px;
+    overflow-wrap: anywhere;
+}
+.activity-row p {
+    font-size: 11px;
+    color: #939b86;
+    margin: 7px 0 0;
+}
+.inbox-toolbar {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 22px;
+}
+.inbox-item {
+    border: 1px solid #e5e8dd;
+    border-radius: 10px;
+    padding: 17px 19px;
+    margin-bottom: 13px;
+    background: #fff;
+}
+.inbox-item.unread {
+    border-left: 3px solid #d98251;
+    background: #fffaf3;
+}
+.inbox-title {
+    display: flex;
+    justify-content: space-between;
+    gap: 15px;
+    align-items: baseline;
+}
+.inbox-title strong {
+    font-size: 13px;
+}
+.inbox-title > span {
+    font-size: 10px;
+    color: #9a9f91;
+    white-space: nowrap;
+}
+.inbox-item p {
+    font-size: 12px;
+    line-height: 1.9;
+    color: #737e67;
+    margin: 12px 0 5px;
+    overflow-wrap: anywhere;
+}
+.inbox-item .el-button {
+    font-size: 11px;
+}
+.header-inbox .el-button {
+    width: 30px;
+    padding: 0;
+}
+.header-inbox .el-button svg {
+    margin: 0;
+    width: 19px;
+    height: 19px;
+}
+.header-inbox .el-badge__content {
+    font-size: 9px;
+}
+.lineup-panel {
+    border-top: 1px solid #e1e5d8;
+    padding-top: 1px;
+    margin-top: 23px;
+}
+.team-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 12px;
+    margin-top: 18px;
+}
+.team-card {
+    background: #edf1e6;
+    padding: 15px;
+    border-radius: 9px;
+}
+.team-card.orange {
+    background: #f7e8d8;
+}
+.team-card h4 {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin: 0 0 13px;
+    font-size: 15px;
+}
+.team-card h4 small {
+    font-size: 10px;
+    font-weight: 400;
+    color: #979d88;
+}
+.team-player {
+    display: flex;
+    align-items: center;
+    gap: 7px;
+    padding: 9px 0;
+}
+.team-player > b {
+    width: 28px;
+    height: 28px;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    background: #ffffffa0;
+    font-size: 11px;
+    border-radius: 5px;
+    flex-shrink: 0;
+}
+.team-player > span {
+    flex: 1;
+    font-size: 11px;
+    overflow-wrap: anywhere;
+}
+.team-player small {
+    display: block;
+    font-size: 8px;
+    color: #8c9580;
+    margin-top: 5px;
+}
+.team-player em {
+    font-style: normal;
+    font-size: 9px;
+    color: #88927c;
+}
+.delivery-panel {
+    margin-top: 23px;
+    background: transparent;
+}
+.delivery-panel .el-collapse-item__header,
+.delivery-panel .el-collapse-item__wrap {
+    background: transparent;
+}
+.delivery-panel .el-collapse-item__header {
+    font-size: 12px;
+}
+.delivery-counts {
+    display: flex;
+    gap: 14px;
+    flex-wrap: wrap;
+}
+.delivery-counts span {
+    color: #8a947b;
+    font-size: 10px;
+}
+.delivery-counts b {
+    margin-left: 4px;
+    color: #536a43;
+    font-size: 14px;
+}
+.delivery-failure {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    margin-top: 13px;
+    font-size: 11px;
+}
+@media (max-width: 1100px) {
+    .stats-grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+}
+@media (max-width: 560px) {
+    .player-banner {
+        padding: 23px 18px;
+        gap: 16px;
+        align-items: flex-start;
+    }
+    .player-avatar {
+        width: 58px;
+        height: 74px;
+        font-size: 27px;
+    }
+    .player-banner h1 {
+        font-size: 27px;
+        margin: 11px 0;
+    }
+    .player-banner p {
+        font-size: 10px;
+    }
+    .player-banner .eyebrow {
+        font-size: 7px;
+    }
+    .stat-card {
+        padding: 19px 15px;
+    }
+    .stat-card strong {
+        font-size: 24px;
+    }
+    .stat-card p {
+        font-size: 8px;
+    }
+    .activity-panel {
+        padding: 20px 17px;
+    }
+    .activity-row {
+        gap: 8px;
+    }
+    .activity-row strong {
+        font-size: 12px;
+    }
+    .activity-row p {
+        font-size: 9px;
+    }
+    .inbox-title {
+        display: block;
+    }
+    .inbox-title > span {
+        display: block;
+        margin-top: 7px;
+    }
+    .inbox-item {
+        padding: 15px;
+    }
+    .team-grid {
+        gap: 8px;
+    }
+    .team-card {
+        padding: 12px 9px;
+    }
+    .team-player em {
+        display: none;
+    }
+    .team-player small {
+        font-size: 7px;
+    }
+    .topbar .account {
+        gap: 7px;
+    }
+    .topbar .account-name {
+        max-width: 58px;
+    }
+    .mobile-nav button {
+        width: 60px;
+    }
+}

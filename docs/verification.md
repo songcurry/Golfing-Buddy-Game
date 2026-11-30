@@ -2,7 +2,7 @@
 
 ## 自动化检查
 
-在 `backend/` 中运行 `composer test`，覆盖名单规则、费用分摊、HTTP 鉴权、参数和限流边界。默认不连接数据库，MySQL 测试跳过。设置 `BALLMATE_MYSQL_TESTS=1` 后，使用本机 `.env` 配置的专用 `ballmate` 库进行完整业务联调，测试数据在事务中回滚；不会自动建表。
+在 `backend/` 中运行 `composer test`，覆盖名单规则、费用分摊、HTTP 鉴权、参数和限流边界。默认不连接数据库，MySQL、独立进程和 Redis 测试跳过。设置 `BALLMATE_MYSQL_TESTS=1` 后，使用本机 `.env` 配置的专用 `ballmate` 库进行完整业务联调，测试数据在事务中回滚；不会自动建表。
 
 在 `frontend/` 中运行 `npm ci` 和 `npm run build`。PHP 代码使用 Laravel Pint 格式化，前端使用 Prettier 格式化。
 
@@ -29,3 +29,16 @@
 - PHPUnit：34 项测试、615 次断言通过，包含真实 MySQL 的注册登录、候补递补、组织者权限、签到、结束和 AA 费用验证；测试数据全部回滚。
 - 前端独立 Vue 3 + Element Plus 应用已通过 Vite 生产构建；浏览器检查通过首页接口联通、登录/注册切换、表单校验和 390px 手机布局，无横向溢出。
 - 尚未执行多 worker 并发压测，不宣称已验证吞吐量或线上高可用。
+
+
+## 第二轮升级验证
+
+- 新增球员档案、出勤与 AA 统计、消息中心、平衡分队和投递管理。
+- 新增 player_profiles、outbox_events、inbox_notifications、game_lineups；原有三张表与数据保留。
+- 全部 55 项测试、821 次断言通过，包含真实 MySQL、20/12/14 个独立 PHP 进程，以及真实 Redis worker。
+- 验证事务回滚同时撤销通知、重复消费幂等、退避与失败恢复、提醒失效、用户消息隔离、分队过期及资料更新。
+- 详细并发场景及范围见 benchmark.md；尚未执行 HTTP 持续吞吐压测。
+
+- 前端生产构建通过；Element Plus 按需引入后，JavaScript 约 536 KB（gzip 178 KB）、CSS 约 164 KB（gzip 25 KB）。这些是构建资源大小，不代表加载耗时测量。
+- 浏览器检查了球员中心、资料表单、消息弹窗、分队与投递入口，以及 390px 手机断点，无横向溢出。
+- 本地 Redis、queue worker 与 scheduler 已启动；临时 UI 数据及独立进程测试数据已清理。

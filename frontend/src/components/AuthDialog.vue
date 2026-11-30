@@ -108,7 +108,7 @@ function closed() {
             ref="formRef"
             :model="form"
             :rules="rules"
-      :validate-on-rule-change="false"
+            :validate-on-rule-change="false"
             label-position="top"
             @submit.prevent="submit"
         >

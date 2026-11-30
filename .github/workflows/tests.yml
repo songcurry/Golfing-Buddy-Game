@@ -23,7 +23,23 @@ jobs:
           --health-interval=10s
           --health-timeout=5s
           --health-retries=10
+      redis:
+        image: redis:7-alpine
+        ports:
+          - 6379:6379
+        options: >-
+          --health-cmd="redis-cli ping"
+          --health-interval=5s
+          --health-timeout=3s
+          --health-retries=10
     env:
+      REDIS_HOST: 127.0.0.1
+      REDIS_PORT: 6379
+      REDIS_CLIENT: predis
+      REDIS_PREFIX: ballmate_ci_
+      QUEUE_CONNECTION: redis
+      BALLMATE_CONCURRENCY_TESTS: '1'
+      BALLMATE_REDIS_TESTS: '1'
       DB_HOST: 127.0.0.1
       DB_PORT: 3306
       DB_DATABASE: ballmate
@@ -40,6 +56,7 @@ jobs:
           coverage: none
       - run: composer install --no-interaction --prefer-dist
       - run: mysql --host=127.0.0.1 --user=ballmate ballmate < database/sql/schema.sql
+      - run: mysql --host=127.0.0.1 --user=ballmate ballmate < database/sql/upgrade-v2.sql
       - run: composer test
       - run: php artisan route:list
   frontend:

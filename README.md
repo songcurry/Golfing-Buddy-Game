@@ -2,7 +2,15 @@
 
 篮球约球与球局管理平台：组织者发布球局，球友报名或候补，退出自动递补；到场签到，结束后记录比分与线下 AA 费用。
 
-**前后端分目录：Vue 3 + Element Plus + Vite / PHP 8.2 + Laravel 12 + MySQL。**
+**前后端分目录：Vue 3 + Element Plus + Vite / PHP 8.2 + Laravel 12 + MySQL + Redis。**
+
+## 本轮升级
+
+- **球员中心**：昵称、位置、身高、自评球技、球衣号、城市与介绍；已到场场次、出勤率、组织次数及累计 AA 费用。
+- **可靠站内通知**：报名、候补递补、球局取消、结束与开打提醒；未读数、全部已读、消息跳转。
+- **平衡分队**：组织者为 2–20 位已签到球友生成等人数分队，参考球技、位置和身高；名单或资料变化后提示历史结果已过期。
+- **投递管理**：组织者查看通知待发送、已发送、失败与失效数量，对失败事件安排重试。
+- **真实验证**：多进程报名一致性测试，以及真实 Redis worker 的重复消费验证。
 
 ## 功能
 
@@ -32,7 +40,7 @@ ballmate/
 │   ├── app/Enums/              状态、类型常量
 │   ├── database/sql/           独立 MySQL 建表 SQL
 │   └── tests/                  单元、HTTP 边界、MySQL 联调测试
-└── docs/                       接口、设计与验证记录
+└── docs/                       接口、可靠性设计与并发验证记录
 ```
 
 ## 启动后端
@@ -44,7 +52,7 @@ cp .env.example .env
 php artisan key:generate
 ```
 
-配置 `.env` 的 MySQL 连接，创建独立 `ballmate` 数据库并导入 `database/sql/schema.sql`。本机本次开发已创建三张业务表；其他环境仍需自行导入。项目不使用 Migration 或 Seeder，不会在启动时自动建表。
+配置 `.env` 的 MySQL 连接，创建独立 `ballmate` 数据库并按顺序导入 `database/sql/schema.sql`、`database/sql/upgrade-v2.sql`。已有首版数据库只导入 `upgrade-v2.sql`。本机两次建表均已执行，原有数据保留。项目不使用 Migration 或 Seeder，不会在启动时自动建表。
 
 ```sh
 php artisan serve --host=127.0.0.1 --port=8089
@@ -55,6 +63,24 @@ php artisan serve --host=127.0.0.1 --port=8089
 ```sh
 export PATH="/usr/local/opt/php@8.2/bin:$PATH"
 ```
+
+## 运行消息队列
+
+需要 Redis，PHP 通过 Predis 连接，不要求额外安装 PHP Redis 扩展。配置 `.env` 的 `REDIS_HOST`、`REDIS_PORT`、`REDIS_PASSWORD`，以及 `QUEUE_CONNECTION=redis`。
+
+本机开发使用独立的 `127.0.0.1:6388`；其他环境默认端口为 6379。Redis Key 使用 `ballmate_` 前缀。分别在后端目录的两个终端启动：
+
+```sh
+php artisan queue:work redis --queue=ballmate_notifications --sleep=1 --tries=3 --timeout=45
+```
+
+```sh
+php artisan schedule:work
+```
+
+调度器每 10 秒扫描待投递事件，每分钟登记开打前 30 分钟内的提醒。生产环境使用进程管理器维持 queue worker，并用 cron 每分钟执行 `php artisan schedule:run`。部署新代码后应重启 worker。
+
+可手动补投：`php artisan ballmate:process-outbox --game-id=球局ID`。修改、重启或清空 Redis 都不会删除 MySQL 中的业务事件；未完成投递会在租约过期后重新入队。
 
 ## 启动前端
 
@@ -77,20 +103,22 @@ npm run preview    # 本地预览构建结果，仍需后端启动
 
 ## 验证
 
+在后端目录运行：
+
 ```sh
-cd backend
-composer test                  # 28 项无数据库测试；6 项 MySQL 测试默认跳过
-BALLMATE_MYSQL_TESTS=1 composer test  # 本地 ballmate 库完成建表后，运行全部 34 项测试
-php artisan route:list
-vendor/bin/pint --test app bootstrap/app.php bootstrap/providers.php config routes tests public/index.php artisan
+composer test
+BALLMATE_MYSQL_TESTS=1 composer test
+BALLMATE_MYSQL_TESTS=1 BALLMATE_CONCURRENCY_TESTS=1 BALLMATE_REDIS_TESTS=1 composer test
 ```
 
-MySQL 测试在外层事务中创建数据，结束后回滚，不留下测试账号和球局。它们不自动建表，也不替代多 worker 并发压测。GitHub Actions 使用临时 MySQL 执行全部测试，并检查前端构建。
+默认运行 34 项无数据库测试；开启 MySQL 后覆盖资料、统计、通知原子性、重试、权限和分队等业务，共 51 项。开启进程和 Redis 验证后共 **55 项测试**。
 
-详见 [接口文档](docs/api.md)、[设计与学习路线](docs/design.md)、[验证记录](docs/verification.md)。
+事务业务测试结束后回滚；独立进程测试使用带随机标记的临时账号/球局，并仅清理自身创建的数据。并发测试会启动最多 20 个 PHP 进程，仅在专用开发库使用。GitHub Actions 在临时 MySQL + Redis 环境中运行全部测试及前端构建。
+
+详见 [接口文档](docs/api.md)、[设计与学习路线](docs/design.md)、[可靠通知设计](docs/reliable-notifications.md)、[并发验证](docs/benchmark.md)、[验证记录](docs/verification.md)。
 
 ## 后续迭代
 
-通知与队列重试、开打提醒、场地维护、并发压测、索引优化。当前尚未实现邮件/短信通知，不需要启动 worker。
+场地维护、查询索引优化、团队联赛与赛事记录。当前消息仅发送到站内收件箱，未对接外部邮件、短信或微信。
 
-本地默认文件缓存和 Session。多实例部署必须使用共享锁与共享 Session；安装 PHP Redis 扩展后可将 `CACHE_STORE` 和 `SESSION_DRIVER` 设置为 `redis`。`.env`、依赖、构建产物、日志和缓存均排除在 Git 之外；上线使用 HTTPS，设置 `APP_DEBUG=false`、`SESSION_SECURE_COOKIE=true`。
+本地默认文件缓存和 Session。多实例部署必须使用共享锁与共享 Session；可将 `CACHE_STORE` 和 `SESSION_DRIVER` 设置为 `redis`。`.env`、依赖、构建产物、日志和缓存均排除在 Git 之外；上线使用 HTTPS，设置 `APP_DEBUG=false`、`SESSION_SECURE_COOKIE=true`。
