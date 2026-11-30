@@ -115,7 +115,7 @@ BALLMATE_MYSQL_TESTS=1 BALLMATE_CONCURRENCY_TESTS=1 BALLMATE_REDIS_TESTS=1 compo
 
 事务业务测试结束后回滚；独立进程测试使用带随机标记的临时账号/球局，并仅清理自身创建的数据。并发测试会启动最多 20 个 PHP 进程，仅在专用开发库使用。GitHub Actions 在临时 MySQL + Redis 环境中运行全部测试及前端构建。
 
-详见 [接口文档](docs/api.md)、[设计与学习路线](docs/design.md)、[可靠通知设计](docs/reliable-notifications.md)、[并发验证](docs/benchmark.md)、[验证记录](docs/verification.md)。
+详见 [接口文档](docs/api.md)、[设计与学习路线](docs/design.md)、[可靠通知设计](docs/reliable-notifications.md)、[并发验证](docs/benchmark.md)、[验证记录](docs/verification.md)、[简历项目描述](docs/resume.md)。
 
 ## 后续迭代
 
