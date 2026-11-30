@@ -1,0 +1,16 @@
+/backend/.env
+/backend/vendor/
+/backend/.phpunit.cache/
+/backend/.pint.cache
+/backend/storage/**/*.log
+/backend/storage/framework/cache/data/*
+/backend/storage/framework/sessions/*
+/backend/storage/framework/views/*
+/backend/bootstrap/cache/*.php
+/frontend/node_modules/
+/frontend/dist/
+/.cache/
+.DS_Store
+.idea/
+.phpunit.cache/
+.pint.cache
