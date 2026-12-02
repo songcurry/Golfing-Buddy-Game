@@ -15,4 +15,6 @@ final class NotificationType
     public const FINISHED = 'game_finished';
 
     public const REMINDER = 'game_reminder';
+
+    public const UPDATED = 'game_updated';
 }

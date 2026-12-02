@@ -33,6 +33,10 @@ class AuthLogic
         if (! Auth::attempt(['email' => mb_strtolower(trim($data['email'])), 'password' => $data['password'], 'is_on' => 1])) {
             throw new ApiException('邮箱或密码不正确', 401);
         }
+        if (AccessLogic::forUser(Auth::user())?->is_suspended) {
+            self::logout();
+            throw new ApiException('账号已停用，请联系管理员', 401);
+        }
         request()->session()->regenerate();
 
         return Auth::user();

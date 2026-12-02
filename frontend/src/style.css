@@ -1438,22 +1438,29 @@ footer b {
     height: 39px;
 }
 .vue-filters {
+    --filter-height: 42px;
     display: grid;
     grid-template-columns: minmax(130px, 1fr) 150px 115px 125px auto auto;
     gap: 9px;
+    align-items: stretch;
 }
-.vue-filters .el-date-editor {
+.vue-filters > .el-input,
+.vue-filters > .el-select {
     width: 100%;
+    height: var(--filter-height);
+    min-width: 0;
+    --el-component-size: var(--filter-height);
 }
 .vue-filters .el-input__wrapper,
 .vue-filters .el-select__wrapper {
-    min-height: 40px;
+    height: 100%;
+    min-height: 0;
     background: transparent;
 }
 .vue-filters .el-input__inner {
     padding: 0;
     border: 0;
-    height: auto;
+    height: 100%;
     font-size: 12px;
 }
 .vue-filters .el-input__prefix svg {
@@ -1464,7 +1471,22 @@ footer b {
     margin-left: 0;
 }
 .vue-filters .el-button {
-    height: 40px;
+    height: var(--filter-height);
+    align-self: stretch;
+    min-width: 76px;
+    margin: 0;
+}
+.filter-reset.el-button {
+    color: #46513e;
+    background: #fff;
+    border-color: #bec7b5;
+    font-weight: 600;
+}
+.filter-reset.el-button:hover,
+.filter-reset.el-button:focus-visible {
+    color: #26391e;
+    background: #e9eee1;
+    border-color: #7d926c;
 }
 .search-button {
     background: #20261f;
@@ -1559,6 +1581,7 @@ footer b {
 }
 @media (max-width: 1200px) {
     .vue-filters {
+        --filter-height: 40px;
         grid-template-columns: minmax(130px, 1fr) 150px 1fr;
     }
 }
@@ -1579,7 +1602,7 @@ footer b {
     }
     .vue-filters .el-input__wrapper,
     .vue-filters .el-select__wrapper {
-        min-height: 37px;
+        min-height: 0;
     }
     .vue-filters .el-button {
         width: 100%;
@@ -1771,6 +1794,27 @@ footer b {
     margin: 0;
     width: 19px;
     height: 19px;
+}
+.chat-header-badge {
+    display: inline-flex;
+}
+.chat-header-badge .el-button svg {
+    margin: 0;
+}
+.member-chat.el-button {
+    padding: 3px 6px;
+    font-size: 10px;
+    color: #85996f;
+}
+.chat-author-button {
+    color: #7e9664;
+    display: flex;
+    align-items: center;
+    gap: 3px;
+}
+.chat-author-button svg {
+    width: 13px;
+    height: 13px;
 }
 .header-inbox .el-badge__content {
     font-size: 9px;

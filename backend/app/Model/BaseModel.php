@@ -16,7 +16,8 @@ abstract class BaseModel extends Model
     protected static function booted(): void
     {
         static::saving(function (BaseModel $model) {
-            $model->updated_at = get_msectime();
+            // Keep versions distinct even when multiple saves occur in one millisecond.
+            $model->updated_at = max(get_msectime(), (int) $model->getRawOriginal('updated_at') + 1);
             if (! $model->exists) {
                 $model->created_at = $model->updated_at;
                 $model->is_on = 1;

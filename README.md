@@ -6,6 +6,12 @@
 
 ## 本轮升级
 
+- **独立管理后台**：`admin/` 与 `frontend/` 分别维护依赖、组件和构建；独立管理员账号、三类角色、球友权限、帖子/评论上下架、球局取消、群聊停用、举报处理与操作日志。入口为 `/admin/`，详见 [管理后台说明](docs/admin.md)。
+- **球友聊天**：从帖子作者或球局名单发起私聊，创建最多 50 人的群聊；未读消息、历史记录、成员邀请/移出、退群和群主转让。使用现有 8101 访问入口，详见 [聊天说明](docs/chat.md)。
+- **五级地址库**：发布/编辑球局和发帖时可选择省、市、区县、镇街、村社区，补充门牌或球场入口。665,276 条地址存入 MySQL，查询结果缓存到 Redis，详见 [地址库说明](docs/regions.md)。
+- **球友社区**：小红书风格图片瀑布流、最多 6 张照片、球场地图选点、评论、点赞和收藏，支持分类/城市/关键词筛选及个人帖子与收藏。
+- **球局编辑与改期**：组织者在开打前、无人签到时调整时间、地点、费用和名额，自动通知正式与候补球友；旧表单冲突提示，改期后的旧提醒自动失效。
+- **名额调整**：扩容按原候补顺序递补，缩容不能挤掉已正式报名的球友；名单、修改和通知在同一事务内提交。
 - **球员中心**：昵称、位置、身高、自评球技、球衣号、城市与介绍；已到场场次、出勤率、组织次数及累计 AA 费用。
 - **可靠站内通知**：报名、候补递补、球局取消、结束与开打提醒；未读数、全部已读、消息跳转。
 - **平衡分队**：组织者为 2–20 位已签到球友生成等人数分队，参考球技、位置和身高；名单或资料变化后提示历史结果已过期。
@@ -27,6 +33,7 @@
 
 ```text
 ballmate/
+├── admin/                      独立 Vue 3 管理后台，不与前台共用代码
 ├── frontend/                   Vue 3 + Element Plus + Vite
 │   ├── src/components/         登录、发布、球局卡片和详情组件
 │   ├── src/App.vue             主页面、筛选、会话状态
@@ -52,7 +59,11 @@ cp .env.example .env
 php artisan key:generate
 ```
 
-配置 `.env` 的 MySQL 连接，创建独立 `ballmate` 数据库并按顺序导入 `database/sql/schema.sql`、`database/sql/upgrade-v2.sql`。已有首版数据库只导入 `upgrade-v2.sql`。本机两次建表均已执行，原有数据保留。项目不使用 Migration 或 Seeder，不会在启动时自动建表。
+配置 `.env` 的 MySQL 连接，创建独立 `ballmate` 数据库并按顺序导入 `database/sql/schema.sql`、`database/sql/upgrade-v2.sql`、`database/sql/upgrade-community.sql`、`database/sql/upgrade-chat.sql`、`database/sql/upgrade-admin.sql`。已有版本只需导入尚未安装的升级文件。管理表也是前台权限校验和内容展示所必需的，部署本版代码前需先安装。项目不使用 Migration 或 Seeder，不会在启动时自动建表。
+
+地址库单独安装：在后端目录执行 `php scripts/import-regions.php ballmate`，会校验版本及压缩文件校验和，再创建 `address_regions` 并在事务中导入数据。只支持空表首次导入，重复执行已安装版本会跳过；不会覆盖已有地址数据。查询明确使用 Redis cache 连接，不受默认 `CACHE_STORE=file` 影响。
+
+社区图片上传需要 PHP 允许 5 MB 单文件和 32 MB 请求体，详见 [社区说明](docs/community.md)。
 
 ```sh
 php artisan serve --host=127.0.0.1 --port=8089
@@ -92,14 +103,29 @@ npm ci
 npm run dev
 ```
 
-打开 http://127.0.0.1:8088 。Vite 将 `/api` 和 `/up` 代理至 `127.0.0.1:8089`，浏览器保持同源 Cookie 登录。前端从 `/api/me` 获取 CSRF token，登录、注册和退出后自动更新。
+打开 http://127.0.0.1:8101 。网页、`/api` 和 `/up` 均使用 8101 访问；Vite 在内部将接口代理至 `127.0.0.1:8089`，浏览器保持同源 Cookie 登录。前端从 `/api/me` 获取 CSRF token，登录、注册和退出后自动更新。
+
+前端 dev/preview 监听 `0.0.0.0:8101`，同一局域网的设备可用 `http://本机局域网IP:8101` 访问（例如 `http://10.8.7.43:8101`，以当前 IP 为准）。后端仍由前端代理访问。本机地址与局域网 IP 的登录会话各自独立，切换地址后需重新登录。
 
 ```sh
 npm run build      # 输出到 frontend/dist
 npm run preview    # 本地预览构建结果，仍需后端启动
+npm run test:regions # 地址批量加载和浏览器缓存测试
 ```
 
 生产部署应将前端 `dist` 与后端 `/api` 放在同一站点下，用 Nginx / PHP-FPM 运行后端，Web 根目录指向 `backend/public/`。Vite 的 dev/preview 服务只用于开发和检查。
+
+## 启动管理后台
+
+先在后端目录初始化首个独立管理员：`php scripts/install-admin.php ballmate --owner=admin`。命令只允许在尚无管理员时创建，随机密码仅在终端输出；已有账号时不会重置密码。
+
+```sh
+cd admin
+npm ci
+npm run dev
+```
+
+保持前台 8101 和后台 8110 两个开发服务运行，通过 [http://127.0.0.1:8101/admin/](http://127.0.0.1:8101/admin/) 使用后台。后台接口位于 `Controllers/Admin`、`Logic/Admin` 和 `routes/admin.php`，统一前缀 `/api/admin`。生产部署将 `admin/dist` 放到站点的 `/admin/` 路径。
 
 ## 验证
 
@@ -111,7 +137,7 @@ BALLMATE_MYSQL_TESTS=1 composer test
 BALLMATE_MYSQL_TESTS=1 BALLMATE_CONCURRENCY_TESTS=1 BALLMATE_REDIS_TESTS=1 composer test
 ```
 
-默认运行 34 项无数据库测试；开启 MySQL 后覆盖资料、统计、通知原子性、重试、权限和分队等业务，共 51 项。开启进程和 Redis 验证后共 **55 项测试**。
+默认运行 55 项无数据库测试；开启 MySQL 后覆盖资料、统计、通知原子性、重试、权限、分队、编辑改期、社区、私聊群聊、地址库与独立后台等业务，共 119 项。开启进程和 Redis 验证后共 **131 项测试**。前端另有 8 项地址缓存测试和 1 项会话失效测试，可运行 `npm run test:regions` 与 `npm run test:api`。
 
 事务业务测试结束后回滚；独立进程测试使用带随机标记的临时账号/球局，并仅清理自身创建的数据。并发测试会启动最多 20 个 PHP 进程，仅在专用开发库使用。GitHub Actions 在临时 MySQL + Redis 环境中运行全部测试及前端构建。
 

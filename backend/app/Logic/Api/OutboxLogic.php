@@ -126,14 +126,23 @@ class OutboxLogic
         }
         $signup = SignupModel::where('is_on', 1)->where('game_id', $game->id)->where('user_id', $event->user_id)->first();
         $expected = $event->type === NotificationType::WAITLISTED ? SignupStatus::WAITLISTED : SignupStatus::CONFIRMED;
-        if (! $signup || $signup->status !== $expected) {
+        $statuses = $event->type === NotificationType::UPDATED ? [SignupStatus::CONFIRMED, SignupStatus::WAITLISTED] : [$expected];
+        if (! $signup || ! in_array($signup->status, $statuses, true)) {
             return true;
         }
         if (isset($event->payload_json['signup_queued_at']) && $signup->queued_at !== $event->payload_json['signup_queued_at']) {
             return true;
         }
-        if ($event->type === NotificationType::REMINDER && $game->starts_at <= get_msectime()) {
+        if ($event->type === NotificationType::UPDATED && $game->updated_at !== $event->payload_json['game_updated_at']) {
             return true;
+        }
+        if ($event->type === NotificationType::REMINDER) {
+            // Existing reminders also encode the scheduled start in their dedupe key.
+            $scheduledStart = $event->payload_json['game_starts_at'] ?? (int) last(explode(':', $event->dedupe_key));
+            $now = get_msectime();
+            if ($game->starts_at !== $scheduledStart || $game->starts_at <= $now || $game->starts_at > $now + config('ballmate.reminder_window_ms')) {
+                return true;
+            }
         }
 
         return false;
@@ -147,11 +156,12 @@ class OutboxLogic
             foreach ($games as $candidate) {
                 DB::transaction(function () use ($candidate, &$count) {
                     $game = GameModel::where('is_on', 1)->lockForUpdate()->find($candidate->id);
-                    if (! $game || $game->status !== GameStatus::OPEN || $game->starts_at <= get_msectime()) {
+                    $now = get_msectime();
+                    if (! $game || $game->status !== GameStatus::OPEN || $game->starts_at <= $now || $game->starts_at > $now + config('ballmate.reminder_window_ms')) {
                         return;
                     }
                     foreach ($game->signups()->where('status', SignupStatus::CONFIRMED)->get() as $signup) {
-                        self::record($game, $signup->user_id, NotificationType::REMINDER, "reminder:{$game->id}:{$signup->user_id}:{$game->starts_at}", '球局即将开始', "「{$game->title}」将在 30 分钟内开打，记得到场签到。");
+                        self::record($game, $signup->user_id, NotificationType::REMINDER, "reminder:{$game->id}:{$signup->user_id}:{$game->starts_at}", '球局即将开始', "「{$game->title}」将在 30 分钟内开打，记得到场签到。", ['game_starts_at' => $game->starts_at, 'signup_queued_at' => $signup->queued_at]);
                         $count++;
                     }
                 }, 3);

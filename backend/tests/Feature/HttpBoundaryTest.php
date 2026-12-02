@@ -23,6 +23,7 @@ final class HttpBoundaryTest extends TestCase
 
     public function test_guest_cannot_publish_or_change_a_roster(): void
     {
+        $this->postJson('/api/games/1')->assertUnauthorized();
         foreach (['/api/games', '/api/games/1/join', '/api/games/1/leave', '/api/games/1/cancel', '/api/games/1/finish', '/api/games/1/check-ins/2', '/api/player-profile', '/api/notifications/read-all', '/api/games/1/balance-teams'] as $url) {
             $this->postJson($url)->assertUnauthorized();
         }

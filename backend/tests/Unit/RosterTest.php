@@ -137,4 +137,27 @@ final class RosterTest extends TestCase
         $this->expectException(\InvalidArgumentException::class);
         new Roster(0);
     }
+
+    public function test_increasing_capacity_promotes_multiple_waiters_in_stable_order(): void
+    {
+        $roster = new Roster(1, [
+            ['id' => 1, 'user_id' => 1, 'status' => Status::CONFIRMED, 'queued_at' => 100, 'checked_in_at' => 0],
+            ['id' => 8, 'user_id' => 8, 'status' => Status::WAITLISTED, 'queued_at' => 200, 'checked_in_at' => 0],
+            ['id' => 4, 'user_id' => 4, 'status' => Status::WAITLISTED, 'queued_at' => 200, 'checked_in_at' => 0],
+            ['id' => 2, 'user_id' => 2, 'status' => Status::CANCELLED, 'queued_at' => 150, 'checked_in_at' => 0],
+        ]);
+        self::assertSame([4, 8], array_column($roster->resize(3), 'user_id'));
+        self::assertSame(3, $roster->countConfirmed());
+        self::assertSame([], $roster->resize(3));
+        self::assertSame(Status::WAITLISTED, $roster->join(9, 300)['status']);
+    }
+
+    public function test_capacity_cannot_shrink_below_confirmed_count(): void
+    {
+        $roster = new Roster(3);
+        $roster->join(1, 100);
+        $roster->join(2, 200);
+        $this->expectException(ApiException::class);
+        $roster->resize(1);
+    }
 }

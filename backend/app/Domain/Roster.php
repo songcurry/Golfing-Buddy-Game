@@ -12,7 +12,7 @@ final class Roster
 
     private array $changed = [];
 
-    public function __construct(private readonly int $capacity, array $members = [])
+    public function __construct(private int $capacity, array $members = [])
     {
         if ($capacity < 1) {
             throw new \InvalidArgumentException('Capacity must be positive.');
@@ -74,6 +74,24 @@ final class Roster
         }
         $member['checked_in_at'] = $now;
         $this->save($member);
+    }
+
+    /** Returns newly promoted members, preserving their original queue order. */
+    public function resize(int $capacity): array
+    {
+        if ($capacity < 1 || $capacity < $this->countConfirmed()) {
+            throw new ApiException('正式名额不能少于当前正式报名人数');
+        }
+        $this->capacity = $capacity;
+        $waiting = array_filter($this->members, fn ($row) => $row['status'] === SignupStatus::WAITLISTED);
+        usort($waiting, fn ($a, $b) => [$a['queued_at'], $a['id'] ?? PHP_INT_MAX, $a['user_id']] <=> [$b['queued_at'], $b['id'] ?? PHP_INT_MAX, $b['user_id']]);
+        $promoted = array_slice($waiting, 0, max(0, $capacity - $this->countConfirmed()));
+        foreach ($promoted as &$member) {
+            $member['status'] = SignupStatus::CONFIRMED;
+            $this->save($member);
+        }
+
+        return $promoted;
     }
 
     public function cancelAll(): void

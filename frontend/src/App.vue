@@ -1,5 +1,12 @@
 <script setup>
-import { onMounted, onUnmounted, nextTick, reactive, ref } from "vue";
+import {
+    defineAsyncComponent,
+    onMounted,
+    onUnmounted,
+    nextTick,
+    reactive,
+    ref,
+} from "vue";
 import { ElMessage } from "element-plus";
 import zhCn from "element-plus/es/locale/lang/zh-cn";
 import { api } from "./api";
@@ -12,6 +19,16 @@ import PublishDialog from "./components/PublishDialog.vue";
 import GameDetail from "./components/GameDetail.vue";
 import PlayerCenter from "./components/PlayerCenter.vue";
 import InboxDialog from "./components/InboxDialog.vue";
+const CommunityView = defineAsyncComponent(
+    () => import("./components/community/CommunityView.vue"),
+);
+const ChatDialog = defineAsyncComponent(
+    () => import("./components/chat/ChatDialog.vue"),
+);
+const showChat = ref(false),
+    chatTarget = ref(null),
+    chatUnreadCount = ref(0);
+const communityRef = ref();
 const activeView = ref("games"),
     showInbox = ref(false),
     unreadCount = ref(0);
@@ -25,6 +42,21 @@ async function refreshInbox() {
         /* Background polling does not interrupt gameplay. */
     }
 }
+async function refreshChat() {
+    const userId = user.value?.id;
+    if (!userId) return;
+    try {
+        const { data } = await api("/chat/summary");
+        if (user.value?.id === userId)
+            chatUnreadCount.value = data.unread_count;
+    } catch {}
+}
+function openChat(player = null) {
+    withAuth(() => {
+        chatTarget.value = player;
+        showChat.value = true;
+    });
+}
 function openInbox() {
     withAuth(() => {
         showInbox.value = true;
@@ -35,6 +67,10 @@ function openPlayer() {
         activeView.value = "player";
         window.scrollTo({ top: 0, behavior: "smooth" });
     });
+}
+function openCommunity() {
+    activeView.value = "community";
+    window.scrollTo({ top: 0, behavior: "smooth" });
 }
 function updatePlayer(account) {
     user.value = account;
@@ -118,6 +154,7 @@ function changePage(value) {
 async function authenticated(account) {
     user.value = account;
     refreshInbox();
+    refreshChat();
     const action = afterLogin;
     afterLogin = null;
     ElMessage.success(`欢迎，${account.name}`);
@@ -127,15 +164,29 @@ async function authenticated(account) {
 async function logout() {
     try {
         await api("/auth/logout", "POST", {});
-        user.value = null;
-        unreadCount.value = 0;
-        showInbox.value = false;
-        detailRef.value?.close();
-        setScope("all");
+        clearSession();
         ElMessage.success("已退出登录");
     } catch (failure) {
         ElMessage.error(failure.message);
     }
+}
+function clearSession() {
+    user.value = null;
+    unreadCount.value = 0;
+    showInbox.value = false;
+    showChat.value = false;
+    showPublish.value = false;
+    showAuth.value = false;
+    afterLogin = null;
+    chatTarget.value = null;
+    chatUnreadCount.value = 0;
+    detailRef.value?.close();
+    setScope("all");
+}
+function sessionExpired(event) {
+    if (!user.value) return;
+    clearSession();
+    ElMessage.warning(event.detail.message);
 }
 async function created(id) {
     ElMessage.success("球局发布成功，邀请球友来报名吧！");
@@ -143,6 +194,7 @@ async function created(id) {
     detailRef.value.open(id);
 }
 onMounted(async () => {
+    window.addEventListener("ballmate:session-expired", sessionExpired);
     try {
         const { data } = await api("/me");
         user.value = data.user;
@@ -151,11 +203,18 @@ onMounted(async () => {
     }
     await loadGames();
     refreshInbox();
+    refreshChat();
     inboxTimer = setInterval(() => {
-        if (!document.hidden) refreshInbox();
+        if (!document.hidden) {
+            refreshInbox();
+            refreshChat();
+        }
     }, 30000);
 });
-onUnmounted(() => clearInterval(inboxTimer));
+onUnmounted(() => {
+    clearInterval(inboxTimer);
+    window.removeEventListener("ballmate:session-expired", sessionExpired);
+});
 </script>
 <template>
     <el-config-provider :locale="zhCn">
@@ -184,10 +243,24 @@ onUnmounted(() => clearInterval(inboxTimer));
                 >
                     <GameIcon name="calendar" />我的球局
                 </button>
+                <button
+                    class="nav-item community-link"
+                    :class="{ active: activeView === 'community' }"
+                    @click="openCommunity"
+                >
+                    <GameIcon name="community" />球友社区
+                </button>
                 <button class="nav-item" @click="openInbox">
                     <GameIcon name="bell" />消息中心<el-badge
                         v-if="unreadCount"
                         :value="unreadCount"
+                        :max="99"
+                    />
+                </button>
+                <button class="nav-item" @click="openChat()">
+                    <GameIcon name="comment" />球友聊天<el-badge
+                        v-if="chatUnreadCount"
+                        :value="chatUnreadCount"
                         :max="99"
                     />
                 </button>
@@ -207,7 +280,10 @@ onUnmounted(() => clearInterval(inboxTimer));
                 <small>FIND YOUR COURT. FIND YOUR CREW.</small>
             </div>
         </aside>
-        <div class="shell">
+        <div
+            class="shell"
+            :class="{ 'community-shell': activeView === 'community' }"
+        >
             <header class="topbar">
                 <span class="topbar-title">LET’S PLAY BASKETBALL</span
                 ><span class="mobile-brand">球友局 / BALLMATE</span>
@@ -225,6 +301,18 @@ onUnmounted(() => clearInterval(inboxTimer));
                         </button></template
                     ><el-badge
                         v-if="user"
+                        :value="chatUnreadCount"
+                        :hidden="!chatUnreadCount"
+                        :max="99"
+                        class="chat-header-badge"
+                        ><el-button
+                            text
+                            circle
+                            aria-label="球友聊天"
+                            @click="openChat()"
+                            ><GameIcon name="comment" /></el-button></el-badge
+                    ><el-badge
+                        v-if="user"
                         :value="unreadCount"
                         :hidden="!unreadCount"
                         :max="99"
@@ -238,8 +326,14 @@ onUnmounted(() => clearInterval(inboxTimer));
                     ><el-button
                         type="primary"
                         class="header-publish"
-                        @click="publish"
-                        ><GameIcon name="plus" />发布球局</el-button
+                        @click="
+                            activeView === 'community'
+                                ? communityRef?.publish()
+                                : publish()
+                        "
+                        ><GameIcon name="plus" />{{
+                            activeView === "community" ? "发布帖子" : "发布球局"
+                        }}</el-button
                     >
                 </div>
             </header>
@@ -347,7 +441,9 @@ onUnmounted(() => clearInterval(inboxTimer));
                                 native-type="submit"
                                 class="search-button"
                                 ><GameIcon name="search" />查找</el-button
-                            ><el-button text @click="reset">重置</el-button>
+                            ><el-button class="filter-reset" @click="reset"
+                                >重置</el-button
+                            >
                         </form>
                         <div v-if="loading" class="games-grid">
                             <el-skeleton
@@ -418,12 +514,16 @@ onUnmounted(() => clearInterval(inboxTimer));
                         <button class="button dark" @click="publish">
                             发起我的球局<GameIcon name="arrow" />
                         </button>
-                    </section> </template
-                ><PlayerCenter
-                    v-else
-                    @updated="updatePlayer"
-                    @open="openGame"
+                    </section>
+                </template>
+                <CommunityView
+                    v-else-if="activeView === 'community'"
+                    ref="communityRef"
+                    :user="user"
+                    @login="openAuth"
+                    @chat="openChat"
                 />
+                <PlayerCenter v-else @updated="updatePlayer" @open="openGame" />
             </main>
             <footer>
                 <span>球友局 <b>BALLMATE</b></span
@@ -436,7 +536,21 @@ onUnmounted(() => clearInterval(inboxTimer));
                 @click="setScope('all')"
             >
                 <GameIcon name="search" />发现</button
-            ><button @click="publish"><GameIcon name="plus" />建局</button
+            ><button
+                :class="{ active: activeView === 'community' }"
+                @click="openCommunity"
+            >
+                <GameIcon name="community" />社区</button
+            ><button
+                @click="
+                    activeView === 'community'
+                        ? communityRef?.publish()
+                        : publish()
+                "
+            >
+                <GameIcon name="plus" />{{
+                    activeView === "community" ? "发帖" : "建局"
+                }}</button
             ><button
                 :class="{ active: activeView === 'games' && scope === 'mine' }"
                 @click="setScope('mine')"
@@ -449,6 +563,14 @@ onUnmounted(() => clearInterval(inboxTimer));
             >
                 <GameIcon name="player" />球员
             </button>
+            <button @click="openChat()">
+                <el-badge
+                    :value="chatUnreadCount"
+                    :hidden="!chatUnreadCount"
+                    :max="99"
+                    ><GameIcon name="comment" /></el-badge
+                >聊天
+            </button>
         </nav>
         <InboxDialog
             v-model="showInbox"
@@ -456,6 +578,13 @@ onUnmounted(() => clearInterval(inboxTimer));
             @open="openGame"
         />
         <AuthDialog v-model="showAuth" @authenticated="authenticated" />
+        <ChatDialog
+            v-if="user && showChat"
+            v-model="showChat"
+            :user="user"
+            :target-player="chatTarget"
+            @changed="refreshChat"
+        />
         <PublishDialog v-model="showPublish" @created="created" />
         <GameDetail
             ref="detailRef"
@@ -467,6 +596,7 @@ onUnmounted(() => clearInterval(inboxTimer));
                 }
             "
             @login="openAuth"
+            @chat="openChat"
         />
     </el-config-provider>
 </template>

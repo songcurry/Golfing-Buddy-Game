@@ -1,0 +1,23 @@
+{
+    "version": "2023-06-30-v1",
+    "source": "https://github.com/modood/Administrative-divisions-of-China",
+    "commit": "c49d495b40ac73eb1a66f6eeae5f8fd10696f035",
+    "license": "WTFPL-2.0",
+    "scope": "31 mainland provincial-level areas; no Hong Kong, Macao or Taiwan coverage",
+    "counts": {
+        "provinces": 31,
+        "cities": 342,
+        "areas": 2978,
+        "streets": 41352,
+        "villages": 620573
+    },
+    "total": 665276,
+    "source_sha256": {
+        "provinces.csv": "b17e76dab634e24e0f56021f15737c0a526dc7f0c4e39d21abeba5a8668383cd",
+        "cities.csv": "a9c818e8a5120189173668b40882ce8bf59a7ec2b057c49d7a724a04bec727f2",
+        "areas.csv": "169b8d99654c28cbd285e771e00688837f77af8d50c2b703592146388d2a99ab",
+        "streets.csv": "831dc1c483079cee166717118e57f4b69ef6212c699dbd4bff868b59513ac14b",
+        "villages.csv": "31a824829aeef7b472fced6a3f9f8321cbd9fb26661052be98904f9763ec88ce"
+    },
+    "sql_gzip_sha256": "90c1ab9fbd9a4bdfaf13e7895e693f0f6be786e372619132b5c71d8c6225f690"
+}

@@ -1,5 +1,6 @@
 <?php
 
+use App\Exceptions\ApiException;
 use App\Logic\Api\GameLogic;
 use App\Model\GameModel;
 use App\Model\UserModel;
@@ -22,6 +23,13 @@ try {
             GameLogic::leave((int) $gameId);
 
             return ['status' => 'left'];
+        })(),
+        'edit' => (function () use ($gameId, $argv) {
+            try {
+                return ['status' => 'edited', ...GameLogic::edit(json_decode($argv[5], true, 512, JSON_THROW_ON_ERROR), (int) $gameId)];
+            } catch (ApiException $error) {
+                return ['status' => 'rejected', 'http_status' => $error->status];
+            }
         })(),
         default => throw new RuntimeException('Unsupported action.'),
     };

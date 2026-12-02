@@ -20,6 +20,7 @@ import {
     ElSegmented,
     ElSelect,
     ElSkeleton,
+    ElSkeletonItem,
     ElSwitch,
     ElTag,
 } from "element-plus";
@@ -43,6 +44,7 @@ import "element-plus/es/components/progress/style/css";
 import "element-plus/es/components/segmented/style/css";
 import "element-plus/es/components/select/style/css";
 import "element-plus/es/components/skeleton/style/css";
+import "element-plus/es/components/skeleton-item/style/css";
 import "element-plus/es/components/switch/style/css";
 import "element-plus/es/components/tag/style/css";
 import "element-plus/es/components/message/style/css";
@@ -72,6 +74,7 @@ for (const component of [
     ElSegmented,
     ElSelect,
     ElSkeleton,
+    ElSkeletonItem,
     ElSwitch,
     ElTag,
 ])

@@ -59,7 +59,7 @@ async function retry(id) {
                     >
                 </div>
                 <p class="inline-note">
-                    报名、递补与开打提醒会自动发送。取消后失效的提醒会被忽略。
+                    报名、递补、编辑改期与开打提醒会自动发送。改期或取消后失效的旧提醒会被忽略。
                 </p>
                 <div
                     v-for="event in data.failed_events"

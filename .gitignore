@@ -3,12 +3,15 @@
 /backend/.phpunit.cache/
 /backend/.pint.cache
 /backend/storage/**/*.log
+/backend/storage/app/private/community/
 /backend/storage/framework/cache/data/*
 /backend/storage/framework/sessions/*
 /backend/storage/framework/views/*
 /backend/bootstrap/cache/*.php
 /frontend/node_modules/
 /frontend/dist/
+/admin/node_modules/
+/admin/dist/
 /.cache/
 .DS_Store
 .idea/

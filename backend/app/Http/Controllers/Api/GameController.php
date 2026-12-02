@@ -24,17 +24,31 @@ class GameController extends Controller
 
     public function store()
     {
-        $this->verify([
+        $this->verify($this->gameRules());
+        $this->verifyData['description'] = $this->verifyData['description'] ?? '';
+
+        return $this->response(GameLogic::store($this->verifyData), '球局发布成功', 201);
+    }
+
+    public function edit($id)
+    {
+        $id = $this->verifyId($id);
+        $this->verify([...$this->gameRules(), 'updated_at' => 'required|integer|min:1|max:4102444800000']);
+        $this->verifyData['description'] = $this->verifyData['description'] ?? '';
+
+        return $this->response(GameLogic::edit($this->verifyData, $id), '球局已更新');
+    }
+
+    private function gameRules(): array
+    {
+        return [
             'title' => 'required|string|min:2|max:60', 'city' => 'required|string|max:40',
             'court_name' => 'required|string|max:80', 'address' => 'required|string|max:160',
             'format' => ['required', Rule::in(GameFormat::ALL)], 'intensity' => ['required', Rule::in(GameIntensity::ALL)],
             'capacity' => 'required|integer|min:2|max:100', 'estimated_fee_cents' => 'required|integer|min:0|max:1000000',
             'starts_at' => 'required|integer|min:1|max:4102444800000', 'ends_at' => 'required|integer|min:1|max:4102444800000',
             'signup_deadline' => 'required|integer|min:1|max:4102444800000', 'description' => 'nullable|string|max:2000',
-        ]);
-        $this->verifyData['description'] = $this->verifyData['description'] ?? '';
-
-        return $this->response(GameLogic::store($this->verifyData), '球局发布成功', 201);
+        ];
     }
 
     public function join($id)

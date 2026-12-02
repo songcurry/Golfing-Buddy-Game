@@ -19,8 +19,9 @@ final class MySqlConcurrencyTest extends ProcessWorkflowTestCase
     {
         $processes = [];
         $started = microtime(true);
-        foreach ($operations as [$user,$action]) {
-            $p = new Process([PHP_BINARY, base_path('tests/Support/concurrent-roster-worker.php'), (string) $user->id, (string) $this->game->id, $action, $this->tag], base_path());
+        foreach ($operations as $operation) {
+            [$user, $action] = $operation;
+            $p = new Process([PHP_BINARY, base_path('tests/Support/concurrent-roster-worker.php'), (string) $user->id, (string) $this->game->id, $action, $this->tag, json_encode($operation[2] ?? [], JSON_THROW_ON_ERROR)], base_path());
             $p->setTimeout(45);
             $p->start();
             $processes[] = $p;
@@ -76,6 +77,49 @@ final class MySqlConcurrencyTest extends ProcessWorkflowTestCase
         $this->runWorkers($ops);
         self::assertSame(2, SignupModel::where('game_id', $this->game->id)->where('status', 'confirmed')->count());
         self::assertSame('confirmed', SignupModel::where('game_id', $this->game->id)->where('user_id', $this->players[2]->id)->value('status'));
-        self::assertSame(15,SignupModel::where('game_id',$this->game->id)->count());
+        self::assertSame(15, SignupModel::where('game_id', $this->game->id)->count());
+    }
+
+    private function editPayload(array $changes): array
+    {
+        return array_replace($this->game->fresh()->only(['title', 'city', 'court_name', 'address', 'format', 'intensity', 'capacity', 'estimated_fee_cents', 'starts_at', 'ends_at', 'signup_deadline', 'description', 'updated_at']), $changes);
+    }
+
+    public function test_capacity_edit_and_simultaneous_joins_keep_existing_waiters_ahead(): void
+    {
+        $this->fixture(10);
+        foreach (array_slice($this->players, 0, 4) as $player) {
+            $this->asPlayer($player);
+            GameLogic::join($this->game->id);
+        }
+        $operations = [[$this->players[0], 'edit', $this->editPayload(['capacity' => 5])]];
+        foreach (array_slice($this->players, 4) as $player) {
+            $operations[] = [$player, 'join'];
+        }
+        $results = $this->runWorkers($operations);
+        self::assertSame('edited', $results[0]['status']);
+        self::assertSame(5, $this->game->fresh()->capacity);
+        self::assertSame(5, SignupModel::where('game_id', $this->game->id)->where('status', 'confirmed')->count());
+        foreach (array_slice($this->players, 2, 2) as $waiter) {
+            self::assertSame('confirmed', SignupModel::where('game_id', $this->game->id)->where('user_id', $waiter->id)->value('status'));
+        }
+        self::assertSame(10, SignupModel::where('game_id', $this->game->id)->count());
+    }
+
+    public function test_simultaneous_edits_using_one_version_allow_only_one_writer(): void
+    {
+        $this->fixture(2);
+        foreach ($this->players as $player) {
+            $this->asPlayer($player);
+            GameLogic::join($this->game->id);
+        }
+        $operations = [];
+        for ($i = 0; $i < 8; $i++) {
+            $operations[] = [$this->players[0], 'edit', $this->editPayload(['address' => "并发版本$i"])];
+        }
+        $results = $this->runWorkers($operations);
+        self::assertCount(1, array_filter($results, fn ($result) => $result['status'] === 'edited'));
+        self::assertCount(7, array_filter($results, fn ($result) => ($result['http_status'] ?? null) === 409));
+        self::assertSame(2, OutboxEventModel::where('game_id', $this->game->id)->where('type', 'game_updated')->count());
     }
 }

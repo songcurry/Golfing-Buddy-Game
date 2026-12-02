@@ -51,5 +51,27 @@
             <circle cx="12" cy="7" r="4" />
             <path d="M4 22v-3a8 8 0 0 1 16 0v3" />
         </symbol>
+        <symbol id="i-heart" viewBox="0 0 24 24">
+            <path
+                d="M20.8 4.6a5.5 5.5 0 0 0-7.8 0L12 5.7l-1.1-1.1a5.5 5.5 0 0 0-7.8 7.8L12 21l8.8-8.6a5.5 5.5 0 0 0 0-7.8Z"
+            />
+        </symbol>
+        <symbol id="i-star" viewBox="0 0 24 24">
+            <path
+                d="m12 2.5 2.9 5.9 6.6 1-4.8 4.6 1.2 6.5-5.9-3.1-5.9 3.1 1.2-6.5-4.8-4.6 6.6-1Z"
+            />
+        </symbol>
+        <symbol id="i-comment" viewBox="0 0 24 24">
+            <path
+                d="M21 11.5a8.5 8.5 0 0 1-8.5 8.5H4l-2 2v-9.5A8.5 8.5 0 0 1 10.5 4h2a8.5 8.5 0 0 1 8.5 7.5Z"
+            />
+            <path d="M7 11h10M7 15h6" />
+        </symbol>
+        <symbol id="i-community" viewBox="0 0 24 24">
+            <rect x="3" y="3" width="7" height="10" rx="2" />
+            <rect x="14" y="3" width="7" height="6" rx="2" />
+            <rect x="14" y="13" width="7" height="8" rx="2" />
+            <rect x="3" y="17" width="7" height="4" rx="2" />
+        </symbol>
     </svg>
 </template>

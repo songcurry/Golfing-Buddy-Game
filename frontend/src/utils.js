@@ -12,6 +12,23 @@ export const labels = {
 };
 export const money = (cents) =>
     (Number(cents || 0) / 100).toFixed(2).replace(/\.00$/, "");
+export function createUuid() {
+    if (typeof crypto.randomUUID === "function") return crypto.randomUUID();
+    // getRandomValues also works on local-network HTTP pages.
+    const bytes = crypto.getRandomValues(new Uint8Array(16));
+    bytes[6] = (bytes[6] & 0x0f) | 0x40;
+    bytes[8] = (bytes[8] & 0x3f) | 0x80;
+    const hex = Array.from(bytes, (byte) =>
+        byte.toString(16).padStart(2, "0"),
+    ).join("");
+    return [
+        hex.slice(0, 8),
+        hex.slice(8, 12),
+        hex.slice(12, 16),
+        hex.slice(16, 20),
+        hex.slice(20),
+    ].join("-");
+}
 export const formatTime = (ms, timeOnly = false) =>
     new Intl.DateTimeFormat("zh-CN", {
         timeZone: "Asia/Shanghai",
@@ -43,3 +60,16 @@ export function tomorrow() {
 }
 export const toMilliseconds = (text) =>
     new Date(`${text.replace(" ", "T")}+08:00`).getTime();
+export function toDateTimeInput(ms) {
+    const parts = new Intl.DateTimeFormat("en-CA", {
+        timeZone: "Asia/Shanghai",
+        year: "numeric",
+        month: "2-digit",
+        day: "2-digit",
+        hour: "2-digit",
+        minute: "2-digit",
+        hourCycle: "h23",
+    }).formatToParts(new Date(Number(ms)));
+    const value = (type) => parts.find((part) => part.type === type).value;
+    return `${value("year")}-${value("month")}-${value("day")} ${value("hour")}:${value("minute")}`;
+}

@@ -2,6 +2,7 @@
 
 namespace App\Model;
 
+use App\Model\Admin\UserAccessModel;
 use Illuminate\Auth\Authenticatable;
 use Illuminate\Contracts\Auth\Authenticatable as AuthenticatableContract;
 
@@ -28,6 +29,11 @@ class UserModel extends BaseModel implements AuthenticatableContract
     public function profile()
     {
         return $this->hasOne(PlayerProfileModel::class, 'user_id')->where('is_on', 1);
+    }
+
+    public function access()
+    {
+        return $this->hasOne(UserAccessModel::class, 'user_id')->where('is_on', 1);
     }
 
     public function games()

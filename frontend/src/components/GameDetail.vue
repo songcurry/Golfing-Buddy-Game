@@ -1,4 +1,5 @@
 <script setup>
+import ReportButton from "./ReportButton.vue";
 import { computed, reactive, ref } from "vue";
 import { ElMessage, ElMessageBox } from "element-plus";
 import { api } from "../api";
@@ -6,14 +7,16 @@ import { labels, money, formatTime, gameStatus } from "../utils";
 import GameIcon from "./GameIcon.vue";
 import TeamLineup from "./TeamLineup.vue";
 import DeliveryStatus from "./DeliveryStatus.vue";
+import PublishDialog from "./PublishDialog.vue";
 const props = defineProps({ user: { type: Object, default: null } });
-const emit = defineEmits(["changed", "login"]);
+const emit = defineEmits(["changed", "login", "chat"]);
 const visible = ref(false),
     game = ref(null),
     loading = ref(false),
     error = ref(""),
     busy = ref(""),
-    showFinish = ref(false);
+    showFinish = ref(false),
+    showEdit = ref(false);
 const result = reactive({
     score_a: undefined,
     score_b: undefined,
@@ -30,6 +33,7 @@ async function open(id) {
     loading.value = true;
     error.value = "";
     showFinish.value = false;
+    showEdit.value = false;
     try {
         const { data } = await api(`/games/${id}`);
         game.value = data;
@@ -115,10 +119,16 @@ function startFinish() {
     result.actual_cost = 0;
     showFinish.value = true;
 }
+async function saved(id) {
+    ElMessage.success("球局已更新，报名球友将收到站内通知");
+    await open(id);
+    emit("changed");
+}
 defineExpose({
     open,
     close: () => {
         visible.value = false;
+        showEdit.value = false;
     },
 });
 </script>
@@ -177,6 +187,13 @@ defineExpose({
                 组织者：{{ game.organizer?.name || "球友" }} · 正式
                 {{ game.confirmed_count }}/{{ game.capacity }} 人 · 候补
                 {{ game.waitlisted_count }} 人
+                <el-button
+                    v-if="game.organizer && user?.id !== game.organizer_id"
+                    text
+                    class="member-chat"
+                    @click="emit('chat', game.organizer)"
+                    >私聊组织者</el-button
+                >
             </p>
             <div v-if="game.status === 'finished'" class="result-box">
                 <strong>{{
@@ -198,8 +215,9 @@ defineExpose({
                 :key="member.user_id"
                 class="member"
             >
-                <el-avatar :size="32">{{ member.name.slice(0, 1) }}</el-avatar
-                ><span class="member-info"
+                <el-avatar :size="32">{{
+                    member.name.slice(0, 1)
+                }}</el-avatar><span class="member-info"
                     >{{ member.name
                     }}{{
                         member.user_id === game.organizer_id ? " · 组织者" : ""
@@ -225,6 +243,18 @@ defineExpose({
                               : "正式报名"
                     }}</el-tag
                 ><el-button
+                    v-if="user?.id !== member.user_id"
+                    text
+                    class="member-chat"
+                    @click="
+                        emit('chat', {
+                            id: member.user_id,
+                            name: member.name,
+                            position: member.position,
+                        })
+                    "
+                    >私聊</el-button
+                ><el-button
                     v-if="
                         game.can_check_in &&
                         member.status === 'confirmed' &&
@@ -248,6 +278,14 @@ defineExpose({
             />
             <DeliveryStatus v-if="game.is_organizer" :game-id="game.id" />
             <div class="detail-actions">
+                <ReportButton
+                    v-if="!game.is_organizer"
+                    target-type="game"
+                    :target-id="game.id"
+                    :user="user"
+                    :disabled="!!busy"
+                    @login="emit('login')"
+                />
                 <el-button
                     v-if="signedUp && canLeave"
                     :disabled="!!busy"
@@ -256,8 +294,7 @@ defineExpose({
                         game.my_signup.status === "waitlisted"
                             ? "退出候补"
                             : "退出球局"
-                    }}</el-button
-                ><el-button
+                    }}</el-button><el-button
                     v-else-if="!signedUp && game.can_join"
                     type="primary"
                     :disabled="!!busy"
@@ -282,6 +319,12 @@ defineExpose({
             >
                 <p>组织者管理 · 签到于开打前 30 分钟开放</p>
                 <div class="detail-actions">
+                    <el-button
+                        v-if="game.can_edit"
+                        :disabled="!!busy"
+                        @click="showEdit = true"
+                        >编辑 / 改期</el-button
+                    >
                     <el-button :disabled="!!busy" @click="action('cancel')"
                         >取消球局</el-button
                     ><el-button
@@ -333,4 +376,11 @@ defineExpose({
             </div>
         </template>
     </el-dialog>
+    <PublishDialog
+        v-if="game"
+        v-model="showEdit"
+        :game="game"
+        @saved="saved"
+        @reload="open(game.id)"
+    />
 </template>

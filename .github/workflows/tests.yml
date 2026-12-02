@@ -52,11 +52,16 @@ jobs:
       - uses: shivammathur/setup-php@v2
         with:
           php-version: '8.2'
-          extensions: mbstring, pdo_mysql, dom
+          extensions: mbstring, pdo_mysql, dom, gd
           coverage: none
       - run: composer install --no-interaction --prefer-dist
       - run: mysql --host=127.0.0.1 --user=ballmate ballmate < database/sql/schema.sql
       - run: mysql --host=127.0.0.1 --user=ballmate ballmate < database/sql/upgrade-v2.sql
+      - run: mysql --host=127.0.0.1 --user=ballmate ballmate < database/sql/upgrade-community.sql
+      - run: mysql --host=127.0.0.1 --user=ballmate ballmate < database/sql/upgrade-chat.sql
+      - run: mysql --host=127.0.0.1 --user=ballmate ballmate < database/sql/upgrade-admin.sql
+      - run: mysql --host=127.0.0.1 --user=ballmate ballmate < database/sql/upgrade-regions.sql
+      - run: gzip -dc database/sql/regions-2023.sql.gz | mysql --host=127.0.0.1 --user=ballmate ballmate
       - run: composer test
       - run: php artisan route:list
   frontend:
@@ -71,5 +76,21 @@ jobs:
           node-version: '22'
           cache: npm
           cache-dependency-path: frontend/package-lock.json
+      - run: npm ci
+      - run: npm run test:regions
+      - run: npm run test:api
+      - run: npm run build
+  admin:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: admin
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: admin/package-lock.json
       - run: npm ci
       - run: npm run build

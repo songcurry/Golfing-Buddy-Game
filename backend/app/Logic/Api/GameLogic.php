@@ -72,6 +72,7 @@ class GameLogic
         $result['is_organizer'] = $isOrganizer;
         $result['can_join'] = $game->status === GameStatus::OPEN && get_msectime() < $game->signup_deadline;
         $result['can_check_in'] = $isOrganizer && $game->status === GameStatus::OPEN && get_msectime() >= $game->starts_at - 1800000 && get_msectime() <= $game->ends_at;
+        $result['can_edit'] = $isOrganizer && $game->status === GameStatus::OPEN && get_msectime() < $game->starts_at && $attendees->isEmpty();
         $result['members'] = $active->map(function ($row) use ($fees) {
             return ['user_id' => $row->user_id, 'name' => $row->user?->name ?? '已注销球友', 'position' => $row->user?->position ?? '不限', 'status' => $row->status, 'checked_in_at' => $row->checked_in_at, 'fee_cents' => $fees[$row->user_id] ?? 0];
         })->values()->all();
@@ -81,6 +82,59 @@ class GameLogic
 
     public static function store(array $data): array
     {
+        self::validateTimes($data);
+        $game = new GameModel;
+        set_save_data($game, array_merge($data, ['organizer_id' => request()->user()->id, 'status' => GameStatus::OPEN, 'actual_cost_cents' => 0]));
+        $game->save();
+
+        return ['id' => $game->id];
+    }
+
+    public static function edit(array $data, int $id): array
+    {
+        return DB::transaction(function () use ($data, $id) {
+            $game = self::find($id, true);
+            self::assertOrganizer($game);
+            self::assertOpen($game);
+            if (get_msectime() >= $game->starts_at) {
+                throw new ApiException('球局已开始，不能编辑或改期');
+            }
+            if ((int) $data['updated_at'] !== $game->updated_at) {
+                throw new ApiException('球局已被修改，请重新打开详情后再编辑', 409);
+            }
+            $roster = self::roster($game);
+            if (collect($roster->members())->contains(fn ($member) => $member['checked_in_at'] > 0)) {
+                throw new ApiException('已有球友签到，不能编辑或改期');
+            }
+            self::validateTimes($data, $game);
+            unset($data['updated_at']);
+            set_save_data($game, $data);
+            $changed = array_keys($game->getDirty());
+            if (! $changed) {
+                return ['id' => $game->id, 'updated_at' => $game->updated_at];
+            }
+            $promoted = $roster->resize($game->capacity);
+            self::persist($game, $roster);
+            $game->save();
+            foreach ($promoted as $member) {
+                OutboxLogic::record($game, $member['user_id'], NotificationType::PROMOTED, "promoted:{$game->id}:{$member['user_id']}:{$member['queued_at']}", '候补递补成功', "「{$game->title}」增加了名额，你已成为正式球友，请查看最新时间和地点。", ['signup_queued_at' => $member['queued_at']]);
+            }
+            $labels = ['title' => '名称', 'city' => '城市', 'court_name' => '球场', 'address' => '地址', 'starts_at' => '开打时间', 'ends_at' => '结束时间', 'signup_deadline' => '报名截止', 'format' => '场地类型', 'intensity' => '活动强度', 'capacity' => '名额', 'estimated_fee_cents' => '预计费用', 'description' => '说明'];
+            $summary = implode('、', array_map(fn ($field) => $labels[$field], $changed));
+            $start = CarbonImmutable::createFromTimestampMs($game->starts_at)->setTimezone('Asia/Shanghai')->format('Y-m-d H:i');
+            $body = "「{$game->title}」已更新{$summary}。最新开打时间：{$start}（北京时间）；地点：{$game->city} · {$game->court_name}。请查看详情并确认能否参加，无法参加可在开打前退出。";
+            foreach ($roster->members() as $member) {
+                if ($member['status'] !== SignupStatus::CANCELLED) {
+                    OutboxLogic::record($game, $member['user_id'], NotificationType::UPDATED, "updated:{$game->id}:{$game->updated_at}:{$member['user_id']}", '球局信息已更新', $body, ['game_updated_at' => $game->updated_at, 'signup_queued_at' => $member['queued_at']]);
+                }
+            }
+
+            return ['id' => $game->id, 'updated_at' => $game->updated_at];
+        }, 3);
+    }
+
+    private static function validateTimes(array $data, ?GameModel $game = null): void
+    {
         $now = get_msectime();
         if ($data['starts_at'] <= $now) {
             throw new ApiException('开打时间必须晚于现在');
@@ -88,14 +142,10 @@ class GameLogic
         if ($data['ends_at'] <= $data['starts_at']) {
             throw new ApiException('结束时间必须晚于开打时间');
         }
-        if ($data['signup_deadline'] <= $now || $data['signup_deadline'] > $data['starts_at']) {
+        $deadlineChanged = ! $game || (int) $data['signup_deadline'] !== $game->signup_deadline;
+        if (($deadlineChanged && $data['signup_deadline'] <= $now) || $data['signup_deadline'] > $data['starts_at']) {
             throw new ApiException('报名截止时间应晚于现在，且不晚于开打时间');
         }
-        $game = new GameModel;
-        set_save_data($game, array_merge($data, ['organizer_id' => request()->user()->id, 'status' => GameStatus::OPEN, 'actual_cost_cents' => 0]));
-        $game->save();
-
-        return ['id' => $game->id];
     }
 
     public static function join(int $id): array
@@ -154,9 +204,21 @@ class GameLogic
 
     public static function cancel(int $id): void
     {
-        DB::transaction(function () use ($id) {
+        self::cancelInternal($id, false, '');
+    }
+
+    public static function cancelByAdmin(int $id, string $reason): void
+    {
+        self::cancelInternal($id, true, $reason);
+    }
+
+    private static function cancelInternal(int $id, bool $asAdmin, string $reason): void
+    {
+        DB::transaction(function () use ($id, $asAdmin, $reason) {
             $game = self::find($id, true);
-            self::assertOrganizer($game);
+            if (! $asAdmin) {
+                self::assertOrganizer($game);
+            }
             if ($game->status === GameStatus::CANCELLED) {
                 return;
             }
@@ -164,7 +226,8 @@ class GameLogic
             $roster = self::roster($game);
             foreach ($roster->members() as $member) {
                 if ($member['status'] !== SignupStatus::CANCELLED) {
-                    OutboxLogic::record($game, $member['user_id'], NotificationType::CANCELLED, "cancelled:{$game->id}:{$member['user_id']}", '球局已取消', "组织者取消了「{$game->title}」，请查看其他球局。");
+                    $body = $asAdmin ? "平台取消了「{$game->title}」。原因：{$reason}。请查看其他球局。" : "组织者取消了「{$game->title}」，请查看其他球局。";
+                    OutboxLogic::record($game, $member['user_id'], NotificationType::CANCELLED, "cancelled:{$game->id}:{$member['user_id']}", '球局已取消', $body);
                 }
             }
             $roster->cancelAll();
