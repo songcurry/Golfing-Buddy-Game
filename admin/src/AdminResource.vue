@@ -17,6 +17,7 @@ import {
     targetLabels,
 } from "./api";
 import AdminEditor from "./AdminEditor.vue";
+import { can, canEdit } from "./permissions";
 const props = defineProps({
     kind: String,
     initialQuery: { type: Object, default: () => ({}) },
@@ -122,7 +123,7 @@ function reportTarget(row) {
         group: "groups",
     }[row.target_type];
     const item = adminSections.find((section) => section.key === destination);
-    return props.account.permissions.includes(item?.permission)
+    return can(props.account, item?.key)
         ? destination
         : null;
 }
@@ -251,7 +252,7 @@ onBeforeUnmount(() => {
             >
                 重置</button
             ><button
-                v-if="kind === 'accounts'"
+                v-if="kind === 'accounts' && canEdit(account, kind)"
                 class="admin-primary admin-filter-create"
                 type="button"
                 @click="open()"
@@ -512,6 +513,8 @@ onBeforeUnmount(() => {
                                         group: "群聊",
                                         report: "举报",
                                         admin: "管理员",
+                                        role: "角色",
+                                        navigation: "栏目菜单权限",
                                     }[row.target_type]
                                 }}
                                 #{{ row.target_id }}
@@ -528,7 +531,9 @@ onBeforeUnmount(() => {
                                 @click="open(row)"
                             >
                                 {{
-                                    kind === "users"
+                                    !canEdit(account, kind, row)
+                                        ? "查看详情"
+                                        : kind === "users"
                                         ? "管理权限"
                                         : kind === "accounts"
                                           ? "编辑账号"

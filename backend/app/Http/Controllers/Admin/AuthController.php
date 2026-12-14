@@ -11,7 +11,7 @@ class AuthController extends Controller
     {
         $admin = AuthLogic::current();
 
-        return $this->response(['admin' => $admin ? AuthLogic::present($admin) : null, 'metadata' => AuthLogic::metadata(), 'csrf_token' => csrf_token()]);
+        return $this->response(['admin' => $admin ? AuthLogic::present($admin) : null, 'metadata' => AuthLogic::metadata($admin), 'csrf_token' => csrf_token()]);
     }
 
     public function login()
@@ -19,7 +19,7 @@ class AuthController extends Controller
         $this->verify(['username' => ['required', 'string', 'max:40', 'regex:/^[a-zA-Z][a-zA-Z0-9_.-]{2,39}$/'], 'password' => 'required|string|max:72']);
         $admin = AuthLogic::login($this->verifyData);
 
-        return $this->response(['admin' => $admin, 'metadata' => AuthLogic::metadata(), 'csrf_token' => csrf_token()]);
+        return $this->response(['admin' => $admin, 'metadata' => AuthLogic::metadata(AuthLogic::current()), 'csrf_token' => csrf_token()]);
     }
 
     public function logout()

@@ -59,7 +59,7 @@ cp .env.example .env
 php artisan key:generate
 ```
 
-配置 `.env` 的 MySQL 连接，创建独立 `ballmate` 数据库并按顺序导入 `database/sql/schema.sql`、`database/sql/upgrade-v2.sql`、`database/sql/upgrade-community.sql`、`database/sql/upgrade-chat.sql`、`database/sql/upgrade-admin.sql`。已有版本只需导入尚未安装的升级文件。管理表也是前台权限校验和内容展示所必需的，部署本版代码前需先安装。项目不使用 Migration 或 Seeder，不会在启动时自动建表。
+配置 `.env` 的 MySQL 连接，创建独立 `ballmate` 数据库并按顺序导入 `database/sql/schema.sql`、`database/sql/upgrade-v2.sql`、`database/sql/upgrade-community.sql`、`database/sql/upgrade-chat.sql`、`database/sql/upgrade-admin.sql`、`database/sql/upgrade-admin-roles.sql`。已有版本只需导入尚未安装的升级文件。管理表也是前台权限校验和内容展示所必需的，部署本版代码前需先安装；角色表用于配置菜单与操作权限。项目不使用 Migration 或 Seeder，不会在启动时自动建表。
 
 地址库单独安装：在后端目录执行 `php scripts/import-regions.php ballmate`，会校验版本及压缩文件校验和，再创建 `address_regions` 并在事务中导入数据。只支持空表首次导入，重复执行已安装版本会跳过；不会覆盖已有地址数据。查询明确使用 Redis cache 连接，不受默认 `CACHE_STORE=file` 影响。
 

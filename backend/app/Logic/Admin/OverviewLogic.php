@@ -2,7 +2,6 @@
 
 namespace App\Logic\Admin;
 
-use App\Enums\AdminRole;
 use App\Enums\ReportStatus;
 use App\Model\Admin\AuditLogModel;
 use App\Model\Admin\ReportModel;
@@ -18,17 +17,42 @@ class OverviewLogic
 {
     public static function detail(): array
     {
-        $permissions = AdminRole::PERMISSIONS[Auth::guard('admin')->user()->role] ?? [];
+        $permissions = NavigationLogic::capabilities(RoleLogic::permissions(Auth::guard('admin')->user()));
+        $can = fn (string $key) => in_array($key, $permissions, true);
         $start = CarbonImmutable::now(config('app.timezone'))->startOfDay()->subDays(6);
         $trends = [];
-        foreach ([UserModel::class, PostModel::class, GameModel::class] as $model) {
-            $trends[] = $model::where('is_on', 1)->where('created_at', '>=', $start->getTimestampMs())->selectRaw('FLOOR((created_at - ?) / 86400000) as day_index, COUNT(*) as total', [$start->getTimestampMs()])->groupBy('day_index')->pluck('total', 'day_index');
+        foreach (['users' => UserModel::class, 'posts' => PostModel::class, 'games' => GameModel::class] as $key => $model) {
+            $trends[$key] = $can($key) ? $model::where('is_on', 1)->where('created_at', '>=', $start->getTimestampMs())->selectRaw('FLOOR((created_at - ?) / 86400000) as day_index, COUNT(*) as total', [$start->getTimestampMs()])->groupBy('day_index')->pluck('total', 'day_index') : [];
         }
         $days = [];
         for ($index = 0; $index < 7; $index++) {
-            $days[] = ['date' => $start->addDays($index)->format('m-d'), 'users' => (int) ($trends[0][$index] ?? 0), 'posts' => (int) ($trends[1][$index] ?? 0), 'games' => (int) ($trends[2][$index] ?? 0)];
+            $day = ['date' => $start->addDays($index)->format('m-d')];
+            foreach (array_keys($trends) as $key) {
+                if ($can($key)) {
+                    $day[$key] = (int) ($trends[$key][$index] ?? 0);
+                }
+            }
+            $days[] = $day;
         }
 
-        return ['counts' => ['users' => UserModel::where('is_on', 1)->count(), 'suspended_users' => UserAccessModel::where('is_on', 1)->where('is_suspended', 1)->count(), 'posts' => PostModel::where('is_on', 1)->count(), 'upcoming_games' => GameModel::where('is_on', 1)->where('status', 'open')->where('ends_at', '>', get_msectime())->count(), 'groups' => ConversationModel::where('is_on', 1)->where('type', 'group')->count(), 'pending_reports' => ReportModel::where('is_on', 1)->where('status', ReportStatus::PENDING)->count()], 'days' => $days, 'recent_reports' => ! in_array('reports', $permissions, true) ? [] : ReportModel::where('is_on', 1)->where('status', ReportStatus::PENDING)->orderByDesc('id')->limit(5)->get(), 'recent_logs' => ! in_array('audit', $permissions, true) ? [] : AuditLogModel::where('is_on', 1)->orderByDesc('id')->limit(5)->get(['id', 'admin_name', 'action', 'target_type', 'target_id', 'created_at'])];
+        $counts = [];
+        if ($can('users')) {
+            $counts['users'] = UserModel::where('is_on', 1)->count();
+            $counts['suspended_users'] = UserAccessModel::where('is_on', 1)->where('is_suspended', 1)->count();
+        }
+        if ($can('posts')) {
+            $counts['posts'] = PostModel::where('is_on', 1)->count();
+        }
+        if ($can('games')) {
+            $counts['upcoming_games'] = GameModel::where('is_on', 1)->where('status', 'open')->where('ends_at', '>', get_msectime())->count();
+        }
+        if ($can('groups')) {
+            $counts['groups'] = ConversationModel::where('is_on', 1)->where('type', 'group')->count();
+        }
+        if ($can('reports')) {
+            $counts['pending_reports'] = ReportModel::where('is_on', 1)->where('status', ReportStatus::PENDING)->count();
+        }
+
+        return ['counts' => $counts, 'days' => $days, 'recent_reports' => $can('reports') ? ReportModel::where('is_on', 1)->where('status', ReportStatus::PENDING)->orderByDesc('id')->limit(5)->get() : [], 'recent_logs' => $can('audit') ? AuditLogModel::where('is_on', 1)->orderByDesc('id')->limit(5)->get(['id', 'admin_name', 'action', 'target_type', 'target_id', 'created_at']) : []];
     }
 }

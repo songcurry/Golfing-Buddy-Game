@@ -240,6 +240,7 @@ class GameLogic
     public static function finish(array $data, int $id): void
     {
         DB::transaction(function () use ($data, $id) {
+
             $game = self::find($id, true);
             self::assertOrganizer($game);
             self::assertOpen($game);

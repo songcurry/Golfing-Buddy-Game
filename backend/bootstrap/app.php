@@ -2,6 +2,7 @@
 
 use App\Exceptions\ApiException;
 use App\Http\Middleware\EnsurePlayerActive;
+use App\Http\Middleware\Admin\VerifyPermissionCode;
 use App\Http\Middleware\SelectSession;
 use Illuminate\Console\Scheduling\Schedule;
 use Illuminate\Foundation\Application;
@@ -17,6 +18,7 @@ return Application::configure(basePath: dirname(__DIR__))
         $schedule->command('ballmate:process-outbox')->everyTenSeconds()->withoutOverlapping(1);
     })
     ->withMiddleware(function (Middleware $middleware): void {
+        $middleware->alias(['permission.code' => VerifyPermissionCode::class]);
         $middleware->redirectGuestsTo(fn () => '/');
         $middleware->web(prepend: [SelectSession::class], append: [EnsurePlayerActive::class]);
     })

@@ -662,6 +662,79 @@ svg {
     display: grid;
     gap: 18px;
 }
+.admin-editor-fields {
+    display: contents;
+    border: 0;
+    padding: 0;
+    margin: 0;
+    min-width: 0;
+}
+.admin-editor-fields:disabled input,
+.admin-editor-fields:disabled select,
+.admin-editor-fields:disabled textarea {
+    opacity: .7;
+    cursor: default;
+}
+.admin-permission-heading,
+.admin-permission-heading > div {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+    flex-wrap: wrap;
+}
+.admin-role-matrix {
+    border: 1px solid #e4e9e7;
+    border-radius: 12px;
+    overflow: hidden;
+}
+.admin-role-matrix-header,
+.admin-role-matrix-row {
+    display: grid;
+    grid-template-columns: minmax(140px, 1fr) 2fr;
+    gap: 16px;
+    padding: 14px 18px;
+    align-items: center;
+}
+.admin-role-matrix-header {
+    background: #f4f7f5;
+    color: #64756b;
+    font-size: 12px;
+}
+.admin-role-matrix-row + .admin-role-matrix-row {
+    border-top: 1px solid #eef1ef;
+}
+.admin-role-matrix-row.locked { background: #fafbf9; }
+.admin-role-actions { display: grid; gap: 10px; }
+.admin-role-delete { color: #bc4b3e; margin-right: auto; }
+.admin-nav-column { margin-top: 18px; }
+.admin-nav-column h2 { margin: 0 14px 9px; font-size: 10px; font-weight: 500; color: #8b987e; }
+.admin-nav-column .admin-nav-column { margin-top: 10px; }
+.admin-sidebar nav .admin-nav-external { display: flex; align-items: center; gap: 14px; padding: 14px; color: #637250; font-size: 12px; text-decoration: none; }
+.admin-navigation-actions .admin-link + .admin-link { margin-left: 12px; }
+.admin-permission-code { display: block; margin: 5px 0 0 24px; color: #8b987e; font-size: 10px; overflow-wrap: anywhere; }
+.admin-role-table th:first-child,
+.admin-role-table td:first-child {
+    position: sticky;
+    left: 0;
+    min-width: 110px;
+    z-index: 1;
+    background: #fff;
+}
+.admin-role-table th:last-child,
+.admin-role-table td:last-child {
+    position: sticky;
+    right: 0;
+    z-index: 1;
+    background: #fff;
+}
+.admin-role-table th:first-child,
+.admin-role-table th:last-child { background: #f6f8f1; }
+@media (max-width: 560px) {
+    .admin-role-matrix-header { display: none; }
+    .admin-role-matrix-row { grid-template-columns: 1fr; gap: 10px; }
+    .admin-role-actions { padding-left: 24px; }
+}
 .admin-form h3 {
     margin: 0;
     font-size: 14px;

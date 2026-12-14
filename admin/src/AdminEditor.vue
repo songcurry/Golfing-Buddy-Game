@@ -1,6 +1,7 @@
 <script setup>
 import { computed, reactive, ref, watch } from "vue";
 import { ElMessage, ElMessageBox } from "element-plus";
+import { can, canEdit } from "./permissions";
 import {
     adminApi,
     adminDate,
@@ -28,9 +29,7 @@ const contentKind = computed(() =>
 );
 const readOnly = computed(
     () =>
-        props.kind === "audit" ||
-        (props.kind === "reports" && props.row?.status !== "pending") ||
-        (props.kind === "games" && props.row?.status !== "open"),
+        !canEdit(props.account, props.kind, props.row),
 );
 const title = computed(() =>
     props.kind === "accounts"
@@ -70,7 +69,7 @@ const reportDestination = computed(() => {
         group: "groups",
     }[props.row?.target_type];
     const section = adminSections.find((item) => item.key === key);
-    return section && props.account.permissions.includes(section.permission)
+    return section && can(props.account, section.key)
         ? key
         : null;
 });
@@ -113,9 +112,17 @@ const fieldLabels = {
     target_type: "举报类型",
     target_id: "对象编号",
     sessions_revoked: "已撤销旧会话",
+    code: "角色标识",
+    description: "职责说明",
+    permissions_json: "菜单与操作权限",
+    is_enabled: "角色启用",
 };
 function displayValue(key, value) {
     if (key === "role") return props.metadata.roles?.[value] || value;
+    if (key === "permissions_json") {
+        const labels = Object.fromEntries((props.metadata.permission_catalog || []).flatMap((section) => [[section.key, `${section.label}（查看）`], ...Object.entries(section.actions)]));
+        return value.map((permission) => labels[permission] || permission).join("、") || "无权限";
+    }
     if (key === "denied_features")
         return (
             value
@@ -222,6 +229,8 @@ async function save() {
         :show-close="!busy"
     >
         <form class="admin-form" @submit.prevent="save">
+            <p v-if="readOnly && kind !== 'audit'" class="admin-hint">当前为只读详情。</p>
+            <fieldset class="admin-editor-fields" :disabled="readOnly || busy">
             <template v-if="kind === 'users' && row">
                 <div class="admin-detail-strip">
                     <span>球友 #{{ row.id }}</span
@@ -454,7 +463,7 @@ async function save() {
                     </select></label
                 >
                 <p class="admin-hint">
-                    超级管理员可管理后台账号；运营管理员管理球友、内容、球局、群聊与举报；内容管理员只管理帖子、评论和举报。
+                    按职责选择已启用的角色。具体可见菜单和操作由“角色权限”统一配置；超级管理员保留完整权限。
                 </p>
                 <label class="admin-check"
                     ><input
@@ -492,6 +501,7 @@ async function save() {
                     不能停用自己或更改自己的角色。修改本人密码请使用右上角入口。
                 </p></template
             >
+            </fieldset>
             <template v-if="kind === 'audit' && row"
                 ><div class="admin-detail-strip">
                     <span>{{ row.admin_name }}</span><span>{{
@@ -541,7 +551,7 @@ async function save() {
                     v-if="
                         ['posts', 'comments', 'games', 'groups'].includes(
                             kind,
-                        ) && account.permissions.includes('reports')
+                        ) && can(account, 'reports')
                     "
                     type="button"
                     class="admin-link"
@@ -556,7 +566,7 @@ async function save() {
                     查看相关举报 →
                 </button>
                 <button
-                    v-if="account.permissions.includes('audit')"
+                    v-if="can(account, 'audit')"
                     type="button"
                     class="admin-link"
                     :disabled="busy"

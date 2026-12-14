@@ -76,7 +76,7 @@ watch(
                     minlength="4"
                     maxlength="500"
                     rows="5"
-                    placeholder="请描述具体问题，帮助管理员核实"
+                    placeholder="请描述具体问题，帮助管理员核实"0
                     :disabled="busy"
                 />
             </label>

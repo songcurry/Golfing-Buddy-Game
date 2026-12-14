@@ -60,6 +60,8 @@ jobs:
       - run: mysql --host=127.0.0.1 --user=ballmate ballmate < database/sql/upgrade-community.sql
       - run: mysql --host=127.0.0.1 --user=ballmate ballmate < database/sql/upgrade-chat.sql
       - run: mysql --host=127.0.0.1 --user=ballmate ballmate < database/sql/upgrade-admin.sql
+      - run: mysql --host=127.0.0.1 --user=ballmate ballmate < database/sql/upgrade-admin-roles.sql
+      - run: mysql --host=127.0.0.1 --user=ballmate ballmate < database/sql/upgrade-admin-navigation.sql
       - run: mysql --host=127.0.0.1 --user=ballmate ballmate < database/sql/upgrade-regions.sql
       - run: gzip -dc database/sql/regions-2023.sql.gz | mysql --host=127.0.0.1 --user=ballmate ballmate
       - run: composer test
@@ -93,4 +95,5 @@ jobs:
           cache: npm
           cache-dependency-path: admin/package-lock.json
       - run: npm ci
+      - run: npm test
       - run: npm run build

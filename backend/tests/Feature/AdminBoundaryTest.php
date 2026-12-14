@@ -5,10 +5,18 @@ namespace Tests\Feature;
 use App\Model\Admin\AdminAccountModel;
 use App\Model\UserModel;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\Schema;
 use Tests\TestCase;
 
 final class AdminBoundaryTest extends TestCase
 {
+    protected function setUp(): void
+    {
+        parent::setUp();
+        Schema::shouldReceive('hasTable')->with('admin_roles')->andReturn(false);
+        Schema::shouldReceive('hasTable')->with('admin_menu_nodes')->andReturn(false);
+    }
+
     private function admin(string $role = 'owner'): void
     {
         $admin = new AdminAccountModel;
@@ -27,20 +35,24 @@ final class AdminBoundaryTest extends TestCase
         $player = new UserModel;
         $player->forceFill(['id' => 1, 'is_on' => 1]);
         $this->actingAs($player, 'web');
-        foreach (['overview', 'users', 'content/post', 'content/comment', 'games', 'groups', 'reports', 'reports/1', 'accounts', 'audit-logs'] as $path) {
+        foreach (['overview', 'users', 'content/post', 'content/comment', 'games', 'groups', 'reports', 'reports/1', 'accounts', 'roles', 'roles/1', 'audit-logs'] as $path) {
             $this->getJson('/api/admin/'.$path)->assertUnauthorized();
         }
-        foreach (['users/1', 'content/post/1', 'games/1/cancel', 'groups/1', 'reports/1', 'accounts', 'auth/password'] as $path) {
+        foreach (['users/1', 'content/post/1', 'games/1/cancel', 'groups/1', 'reports/1', 'accounts', 'roles', 'roles/1', 'auth/password'] as $path) {
             $this->postJson('/api/admin/'.$path, [])->assertUnauthorized();
         }
+        $this->deleteJson('/api/admin/roles/1', [])->assertUnauthorized();
     }
 
     public function test_content_moderator_cannot_read_or_write_other_management_areas(): void
     {
         $this->admin('moderator');
-        foreach (['users', 'games', 'groups', 'accounts', 'audit-logs'] as $path) {
+        foreach (['users', 'games', 'groups', 'accounts', 'roles', 'audit-logs'] as $path) {
             $this->getJson('/api/admin/'.$path)->assertForbidden();
         }
+        $this->postJson('/api/admin/roles', [])->assertForbidden();
+        $this->postJson('/api/admin/roles/1', [])->assertForbidden();
+        $this->deleteJson('/api/admin/roles/1', [])->assertForbidden();
         foreach (['users/1', 'games/1/cancel', 'groups/1', 'accounts'] as $path) {
             $this->postJson('/api/admin/'.$path, [])->assertForbidden();
         }
@@ -79,5 +91,16 @@ final class AdminBoundaryTest extends TestCase
         $this->postJson('/api/admin/auth/login', [])->assertStatus(429);
         $this->app['env'] = 'local';
         $this->postJson('/api/admin/auth/login', [])->assertStatus(419);
+    }
+
+    public function test_roles_reject_unknown_and_reserved_permissions_before_writing(): void
+    {
+        $this->admin();
+        $payload = ['code' => 'viewer', 'name' => '只读查看', 'description' => '', 'is_enabled' => true, 'permissions' => ['users', 'roles.edit'], 'reason' => '按职责分配'];
+        $this->postJson('/api/admin/roles', $payload)->assertUnprocessable()->assertJsonValidationErrors(['permissions.1']);
+        $payload['permissions'] = ['users', 'unknown.action'];
+        $this->postJson('/api/admin/roles', $payload)->assertUnprocessable()->assertJsonValidationErrors(['permissions.1']);
+        $this->postJson('/api/admin/roles/1', $payload)->assertUnprocessable()->assertJsonValidationErrors(['code', 'updated_at']);
+        $this->deleteJson('/api/admin/roles/1', [])->assertUnprocessable()->assertJsonValidationErrors(['reason', 'updated_at']);
     }
 }

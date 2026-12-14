@@ -6,6 +6,10 @@ import GameIcon from "./components/GameIcon.vue";
 import IconSprite from "./components/IconSprite.vue";
 import AdminDashboard from "./AdminDashboard.vue";
 import AdminResource from "./AdminResource.vue";
+import AdminRoles from "./AdminRoles.vue";
+import AdminNavigation from "./AdminNavigation.vue";
+import AdminNavTree from "./components/AdminNavTree.vue";
+import { flattenNavigation, permittedSection, visibleSections } from "./permissions";
 import { adminApi, adminSections } from "./api";
 import "./style.css";
 
@@ -26,14 +30,33 @@ const password = reactive({
     password: "",
     password_confirmation: "",
 });
-const sections = computed(() =>
-    adminSections.filter((section) =>
-        account.value?.permissions.includes(section.permission),
-    ),
-);
+const sections = computed(() => metadata.value.navigation_ready
+    ? flattenNavigation(metadata.value.navigation || [], adminSections).filter((section) => !section.url)
+    : visibleSections(adminSections, account.value));
+const navigationTree = computed(() => metadata.value.navigation_ready ? metadata.value.navigation || [] : sections.value);
 const current = computed(() =>
-    adminSections.find((section) => section.key === active.value),
+    sections.value.find((section) => section.key === active.value),
 );
+let sessionTimer, refreshing = false;
+function applySession(data) {
+    account.value = data.admin;
+    metadata.value = data.metadata;
+    active.value = permittedSection(sections.value, account.value, active.value);
+}
+async function refreshSession() {
+    if (refreshing) return;
+    refreshing = true;
+    try {
+        const { data } = await adminApi("/auth/me");
+        if (!data.admin) expired();
+        else applySession(data);
+    } finally {
+        refreshing = false;
+    }
+}
+function checkSession() {
+    if (account.value && document.visibilityState === "visible") refreshSession().catch(() => {});
+}
 
 function navigate(key, query = {}) {
     if (!sections.value.some((section) => section.key === key)) return;
@@ -51,9 +74,8 @@ async function submit() {
     error.value = "";
     try {
         const { data } = await adminApi("/auth/login", "POST", login);
-        account.value = data.admin;
-        metadata.value = data.metadata;
         active.value = "overview";
+        applySession(data);
         login.password = "";
     } catch (failure) {
         error.value = failure.message;
@@ -89,19 +111,26 @@ async function changePassword() {
 }
 onMounted(async () => {
     window.addEventListener("ballmate:admin-unauthorized", expired);
+    window.addEventListener("ballmate:admin-permissions-changed", checkSession);
+    window.addEventListener("focus", checkSession);
+    document.addEventListener("visibilitychange", checkSession);
+    sessionTimer = window.setInterval(checkSession, 30000);
     try {
         const { data } = await adminApi("/auth/me");
-        account.value = data.admin;
-        metadata.value = data.metadata;
+        applySession(data);
     } catch (failure) {
         error.value = failure.message;
     } finally {
         booting.value = false;
     }
 });
-onBeforeUnmount(() =>
-    window.removeEventListener("ballmate:admin-unauthorized", expired),
-);
+onBeforeUnmount(() => {
+    window.clearInterval(sessionTimer);
+    window.removeEventListener("ballmate:admin-unauthorized", expired);
+    window.removeEventListener("ballmate:admin-permissions-changed", checkSession);
+    window.removeEventListener("focus", checkSession);
+    document.removeEventListener("visibilitychange", checkSession);
+});
 </script>
 <template>
     <el-config-provider :locale="zhCn">
@@ -153,16 +182,7 @@ onBeforeUnmount(() =>
                 >
                 <p class="admin-nav-label">平台管理</p>
                 <nav aria-label="后台导航">
-                    <button
-                        v-for="section in sections"
-                        :key="section.key"
-                        :class="{ active: active === section.key }"
-                        @click="navigate(section.key)"
-                    >
-                        <span class="admin-nav-icon">{{ section.icon }}</span>{{
-                            section.label
-                        }}
-                    </button>
+                    <AdminNavTree :nodes="navigationTree" :active="active" @navigate="navigate" />
                 </nav>
                 <div class="admin-sidebar-bottom">
                     <span>让热爱，更有秩序。</span><a href="/">打开球友局 ↗</a>
@@ -195,7 +215,7 @@ onBeforeUnmount(() =>
                             <span class="admin-kicker"
                                 >BALLMATE / OPERATIONS</span
                             >
-                            <h1>{{ current?.label }}</h1>
+                            <h1>{{ current?.label || '暂无可用菜单' }}</h1>
                             <p>
                                 {{
                                     active === "overview"
@@ -204,6 +224,10 @@ onBeforeUnmount(() =>
                                           ? "管理球友账号状态和各项功能的使用权限。"
                                           : active === "audit"
                                             ? "查看管理记录，追溯每一次调整。"
+                                            : active === "navigation"
+                                              ? "维护后台栏目、菜单和操作权限 code。"
+                                            : active === "roles"
+                                              ? "按工作职责配置菜单和操作，再为管理员分配角色。"
                                             : active === "accounts"
                                               ? "后台账号独立管理，按工作需要分配角色。"
                                               : active === "reports"
@@ -220,7 +244,7 @@ onBeforeUnmount(() =>
                         @navigate="navigate"
                     />
                     <AdminResource
-                        v-else
+                        v-else-if="current && !['roles', 'navigation'].includes(active)"
                         :key="`${active}-${navigationId}`"
                         :kind="active"
                         :initial-query="searchTarget"
@@ -228,6 +252,9 @@ onBeforeUnmount(() =>
                         :account="account"
                         @navigate="navigate"
                     />
+                    <AdminRoles v-else-if="active === 'roles'" :account="account" :metadata="metadata" @changed="refreshSession().catch(() => {})" />
+                    <AdminNavigation v-else-if="active === 'navigation'" :account="account" :metadata="metadata" @changed="refreshSession().catch(() => {})" />
+                    <section v-else class="admin-panel admin-empty">当前角色尚未分配菜单，请联系超级管理员。</section>
                 </main>
             </div>
             <el-dialog

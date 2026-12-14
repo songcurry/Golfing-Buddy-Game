@@ -25,6 +25,9 @@ class AccountLogic
             if (! $actor || ! $actor->is_on || $actor->role !== AdminRole::OWNER) {
                 throw new ApiException('仅超级管理员可以管理后台账号', 403);
             }
+            if (! RoleLogic::definition($data['role'])) {
+                throw new ApiException('请选择存在且已启用的角色');
+            }
             $admin = $id ? ($accounts->firstWhere('id', $id) ?? throw new ApiException('管理员不存在', 404)) : new AdminAccountModel;
             if ($id && $admin->updated_at !== (int) $data['updated_at']) {
                 throw new ApiException('管理员信息已变化，请重新载入', 409);

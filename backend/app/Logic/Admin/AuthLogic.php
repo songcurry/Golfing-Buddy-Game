@@ -2,7 +2,6 @@
 
 namespace App\Logic\Admin;
 
-use App\Enums\AdminRole;
 use App\Enums\ModerationTarget;
 use App\Enums\ReportStatus;
 use App\Enums\UserFeature;
@@ -21,6 +20,9 @@ class AuthLogic
             if (! $admin || ! Hash::check($data['password'], $admin->password)) {
                 throw new ApiException('账号或密码不正确，或账号已停用', 401);
             }
+            if (! RoleLogic::definition($admin->role)) {
+                throw new ApiException('该账号的管理角色已停用，请联系超级管理员', 403);
+            }
             $admin->last_login_at = get_msectime();
             $admin->save();
             AuditLogic::record($admin, 'admin.login', 'admin', $admin->id, '管理员登录', [], []);
@@ -37,7 +39,7 @@ class AuthLogic
     public static function current(): ?AdminAccountModel
     {
         $admin = Auth::guard('admin')->user();
-        if ($admin && (! $admin->is_on || (int) request()->session()->get('admin_auth_version', -1) !== $admin->auth_version)) {
+        if ($admin && (! $admin->is_on || (int) request()->session()->get('admin_auth_version', -1) !== $admin->auth_version || ! RoleLogic::definition($admin->role))) {
             self::logout();
 
             return null;
@@ -48,12 +50,14 @@ class AuthLogic
 
     public static function present(AdminAccountModel $admin): array
     {
-        return [...$admin->toArray(), 'role_label' => AdminRole::LABELS[$admin->role] ?? '无权限', 'permissions' => AdminRole::PERMISSIONS[$admin->role] ?? []];
+        $role = RoleLogic::definition($admin->role);
+
+        return [...$admin->toArray(), 'role_label' => $role['name'] ?? $admin->role.'（角色已停用）', 'permissions' => $role['permissions'] ?? [], 'capabilities' => NavigationLogic::capabilities($role['permissions'] ?? [])];
     }
 
-    public static function metadata(): array
+    public static function metadata(?AdminAccountModel $admin = null): array
     {
-        return ['roles' => AdminRole::LABELS, 'features' => UserFeature::LABELS, 'target_types' => ModerationTarget::LABELS, 'report_statuses' => ReportStatus::LABELS];
+        return ['roles' => $admin ? RoleLogic::options() : [], 'permission_catalog' => $admin ? NavigationLogic::catalog() : [], 'role_management_ready' => $admin ? RoleLogic::installed() : false, 'navigation_ready' => $admin ? NavigationLogic::installed() : false, 'navigation' => $admin ? NavigationLogic::navigation(RoleLogic::permissions($admin)) : [], 'navigation_views' => NavigationLogic::views(), 'navigation_bindings' => NavigationLogic::bindingOptions(), 'features' => UserFeature::LABELS, 'target_types' => ModerationTarget::LABELS, 'report_statuses' => ReportStatus::LABELS];
     }
 
     public static function logout(): void

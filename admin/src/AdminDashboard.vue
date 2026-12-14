@@ -1,6 +1,7 @@
 <script setup>
 import { computed, onMounted, onBeforeUnmount, ref } from "vue";
 import { adminApi, adminDate, actionLabels } from "./api";
+import { can as hasCapability } from "./permissions";
 const props = defineProps({ account: Object });
 const emit = defineEmits(["navigate"]);
 const data = ref(null),
@@ -33,24 +34,16 @@ const cards = [
         caption: "等待核实的球友反馈",
     },
 ];
+const visibleCards = computed(() => cards.filter((card) => can(card.section)));
+const trendTypes = computed(() => ['users', 'posts', 'games'].filter(can));
 const maxTrend = computed(() =>
     Math.max(
         1,
-        ...(data.value?.days || []).flatMap((day) => [
-            day.users,
-            day.posts,
-            day.games,
-        ]),
+        ...(data.value?.days || []).flatMap((day) => trendTypes.value.map((type) => day[type] || 0)),
     ),
 );
 function can(section) {
-    return props.account.permissions.includes(
-        section === "posts"
-            ? "content"
-            : section === "overview"
-              ? "overview"
-              : section,
-    );
+    return hasCapability(props.account, section);
 }
 async function load() {
     loading.value = true;
@@ -75,7 +68,7 @@ onBeforeUnmount(() => (alive = false));
     <template v-if="data">
         <div class="admin-stat-grid">
             <button
-                v-for="card in cards"
+                v-for="card in visibleCards"
                 :key="card.key"
                 class="admin-stat-card"
                 :class="{
@@ -91,16 +84,14 @@ onBeforeUnmount(() => (alive = false));
             </button>
         </div>
         <div class="admin-dashboard-grid">
-            <section class="admin-panel">
+            <section v-if="trendTypes.length" class="admin-panel">
                 <div class="admin-panel-heading">
                     <div>
                         <h2>近 7 天新增</h2>
-                        <p>球友、帖子与球局的每日变化</p>
+                        <p>已授权管理范围的每日变化</p>
                     </div>
                     <div class="admin-legend">
-                        <span class="users">球友</span
-                        ><span class="posts">帖子</span
-                        ><span class="games">球局</span>
+                        <span v-for="type in trendTypes" :key="type" :class="type">{{ { users: '球友', posts: '帖子', games: '球局' }[type] }}</span>
                     </div>
                 </div>
                 <div class="admin-chart">
@@ -111,7 +102,7 @@ onBeforeUnmount(() => (alive = false));
                     >
                         <div class="admin-bars">
                             <span
-                                v-for="type in ['users', 'posts', 'games']"
+                                v-for="type in trendTypes"
                                 :key="type"
                                 :class="type"
                                 :style="{
@@ -132,15 +123,15 @@ onBeforeUnmount(() => (alive = false));
                     </div>
                 </div>
                 <div class="admin-overview-lines">
-                    <div>
+                    <div v-if="can('reports')">
                         <span>待核实举报</span
                         ><strong>{{ data.counts.pending_reports }} 条</strong>
                     </div>
-                    <div>
+                    <div v-if="can('users')">
                         <span>已停用球友账号</span
                         ><strong>{{ data.counts.suspended_users }} 位</strong>
                     </div>
-                    <div>
+                    <div v-if="can('groups')">
                         <span>正常使用的群聊</span
                         ><strong>{{ data.counts.groups }} 个</strong>
                     </div>
@@ -151,7 +142,7 @@ onBeforeUnmount(() => (alive = false));
             </section>
         </div>
         <div class="admin-dashboard-grid">
-            <section class="admin-panel">
+            <section v-if="can('reports')" class="admin-panel">
                 <div class="admin-panel-heading">
                     <h2>最新待处理举报</h2>
                     <button
@@ -177,7 +168,7 @@ onBeforeUnmount(() => (alive = false));
                         class="admin-link"
                         @click="emit('navigate', 'reports', { id: item.id })"
                     >
-                        处理</button
+                        {{ can('reports.resolve') ? '处理' : '查看' }}</button
                     ><small>{{ adminDate(item.created_at) }}</small>
                 </div>
             </section>

@@ -22,6 +22,9 @@ export async function adminApi(path, method = "GET", data) {
             );
         }
         if (response.status === 419) await adminApi("/auth/me").catch(() => {});
+        if (response.status === 403 && path !== "/auth/me") {
+            window.dispatchEvent(new CustomEvent("ballmate:admin-permissions-changed"));
+        }
         const message =
             response.status >= 500
                 ? "服务暂时不可用，请稍后重试"
@@ -51,14 +54,14 @@ export const adminSections = [
     {
         key: "posts",
         label: "帖子管理",
-        permission: "content",
+        permission: "posts",
         icon: "▧",
         endpoint: "/content/post",
     },
     {
         key: "comments",
         label: "评论管理",
-        permission: "content",
+        permission: "comments",
         icon: "☷",
         endpoint: "/content/comment",
     },
@@ -91,6 +94,20 @@ export const adminSections = [
         endpoint: "/accounts",
     },
     {
+        key: "roles",
+        label: "角色权限",
+        permission: "roles",
+        icon: "⊞",
+        endpoint: "/roles",
+    },
+    {
+        key: "navigation",
+        label: "栏目菜单权限",
+        permission: "navigation",
+        icon: "☷",
+        endpoint: "/navigation",
+    },
+    {
         key: "audit",
         label: "操作日志",
         permission: "audit",
@@ -116,6 +133,12 @@ export const actionLabels = {
     "admin.password": "修改本人密码",
     "admin.create": "创建管理员",
     "admin.edit": "编辑管理员",
+    "role.create": "创建角色",
+    "role.edit": "调整角色权限",
+    "role.delete": "删除角色",
+    "navigation.create": "新增栏目菜单权限",
+    "navigation.edit": "修改栏目菜单权限",
+    "navigation.delete": "删除栏目菜单权限",
     "user.access": "调整球友权限",
     "content.hide": "下架 / 停用",
     "content.restore": "恢复内容",
@@ -140,4 +163,6 @@ export const targetLabels = {
     group: "群聊",
     report: "举报",
     admin: "管理员",
+    role: "角色",
+    navigation: "栏目菜单权限",
 };
